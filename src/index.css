@@ -1,0 +1,39 @@
+@import "tailwindcss";
+
+@theme {
+  --color-primary: #12304A;
+  --color-secondary: #3B82C4;
+  --color-accent: #FF795B;
+  --color-bg-secondary: #F5F7FA;
+  --font-sans: 'Poppins', 'Inter', system-ui, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: var(--font-sans);
+  @apply bg-white text-gray-800 antialiased;
+}
+
+/* Custom utilities */
+.btn-primary {
+  @apply bg-[#FF795B] hover:bg-[#e66a4d] text-white font-semibold px-6 py-3 rounded-lg transition-all duration-300 shadow-md hover:shadow-lg;
+}
+
+.btn-secondary {
+  @apply bg-[#3B82C4] hover:bg-[#2d6aa3] text-white font-semibold px-6 py-3 rounded-lg transition-all duration-300;
+}
+
+.btn-outline {
+  @apply border-2 border-[#12304A] text-[#12304A] hover:bg-[#12304A] hover:text-white font-semibold px-6 py-3 rounded-lg transition-all duration-300;
+}
+
+.card-hover {
+  @apply transition-all duration-300 hover:-translate-y-2 hover:shadow-xl;
+}
+
+.section-padding {
+  @apply py-16 md:py-20 px-4 sm:px-6 lg:px-8;
+}
