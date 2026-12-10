@@ -1,0 +1,519 @@
+
+import { useState, useEffect, useContext } from "react";
+import { AuthContext } from "../context/AuthContext";
+
+const API_URL = "http://localhost:5000/api";
+
+const AdminPackages = () => {
+  const { user } = useContext(AuthContext);
+
+  const [destinations, setDestinations] = useState([]);
+  const [packages, setPackages] = useState([]);
+
+  const [loading, setLoading] = useState(true);
+  const [packagesLoading, setPackagesLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  const [message, setMessage] = useState("");
+  const [editingId, setEditingId] = useState(null);
+
+  const [formData, setFormData] = useState({
+    name: "",
+    destinationId: "",
+    price: "",
+    duration: "",
+    maxTravelers: "20",
+    description: "",
+    facilities: "",
+    itinerary: ""
+  });
+
+  // Load destinations
+  const fetchDestinations = async () => {
+    try {
+      const response = await fetch(`${API_URL}/destinations`);
+
+      if (!response.ok) {
+        throw new Error("Failed to load destinations");
+      }
+
+      const data = await response.json();
+      setDestinations(data);
+    } catch (error) {
+      console.log(error);
+      setMessage("Failed to load destinations");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Load all packages for admin
+  const fetchPackages = async () => {
+    if (!user) return;
+
+    try {
+      setPackagesLoading(true);
+
+      const token = await user.getIdToken();
+
+      const response = await fetch(`${API_URL}/packages/admin/all`, {
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to load packages");
+      }
+
+      const data = await response.json();
+      setPackages(data);
+    } catch (error) {
+      console.log(error);
+      setMessage("Failed to load packages");
+    } finally {
+      setPackagesLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchDestinations();
+  }, []);
+
+  useEffect(() => {
+    if (user) {
+      fetchPackages();
+    }
+  }, [user]);
+
+  // Handle input changes
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+
+    setFormData({
+      ...formData,
+      [name]: value
+    });
+  };
+
+  // Reset form
+  const resetForm = () => {
+    setFormData({
+      name: "",
+      destinationId: "",
+      price: "",
+      duration: "",
+      maxTravelers: "20",
+      description: "",
+      facilities: "",
+      itinerary: ""
+    });
+
+    setEditingId(null);
+  };
+
+  // Submit package
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setMessage("");
+
+    if (!user) {
+      setMessage("Please login first");
+      return;
+    }
+
+    try {
+      setSaving(true);
+
+      const token = await user.getIdToken();
+
+      const packageData = {
+        name: formData.name,
+        destinationId: Number(formData.destinationId),
+        price: Number(formData.price),
+        duration: formData.duration,
+        maxTravelers: Number(formData.maxTravelers),
+        description: formData.description,
+
+        facilities: formData.facilities
+          .split(",")
+          .map((item) => item.trim())
+          .filter((item) => item !== ""),
+
+        itinerary: formData.itinerary
+          .split("\n")
+          .map((item, index) => ({
+            day: index + 1,
+            title: `Day ${index + 1}`,
+            details: item.trim()
+          }))
+          .filter((item) => item.details !== "")
+      };
+
+      const url = editingId
+        ? `${API_URL}/packages/${editingId}`
+        : `${API_URL}/packages`;
+
+      const method = editingId ? "PUT" : "POST";
+
+      const response = await fetch(url, {
+        method,
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify(packageData)
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Something went wrong");
+      }
+
+      setMessage(
+        editingId
+          ? "Package updated successfully!"
+          : "Package added successfully!"
+      );
+
+      resetForm();
+      await fetchPackages();
+
+    } catch (error) {
+      console.log(error);
+      setMessage(error.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // Edit package
+  const handleEdit = (pkg) => {
+    setEditingId(pkg.id);
+
+    setFormData({
+      name: pkg.name || "",
+      destinationId: String(pkg.destinationId || ""),
+      price: String(pkg.price || ""),
+      duration: pkg.duration || "",
+      maxTravelers: String(pkg.maxTravelers || 20),
+      description: pkg.description || "",
+      facilities: Array.isArray(pkg.facilities)
+        ? pkg.facilities.join(", ")
+        : "",
+      itinerary: Array.isArray(pkg.itinerary)
+        ? pkg.itinerary.map((item) => item.details).join("\n")
+        : ""
+    });
+
+    setMessage("");
+
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth"
+    });
+  };
+
+  // Deactivate package
+  const handleDeactivate = async (id) => {
+    const confirmDeactivate = window.confirm(
+      "Are you sure you want to deactivate this package? It will be hidden from the public website."
+    );
+
+    if (!confirmDeactivate) return;
+
+    try {
+      const token = await user.getIdToken();
+
+      const response = await fetch(`${API_URL}/packages/${id}`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to deactivate package");
+      }
+
+      setMessage("Package deactivated successfully!");
+
+      if (editingId === id) {
+        resetForm();
+      }
+
+      await fetchPackages();
+
+    } catch (error) {
+      console.log(error);
+      setMessage(error.message);
+    }
+  };
+// Activate package
+const handleActivate = async (id) => {
+    try {
+      const token = await user.getIdToken();
+  
+      const response = await fetch(
+        `${API_URL}/packages/${id}/activate`,
+        {
+          method: "PATCH",
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        }
+      );
+  
+      const data = await response.json();
+  
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to activate package");
+      }
+  
+      setMessage("Package activated successfully!");
+      await fetchPackages();
+  
+    } catch (error) {
+      console.log(error);
+      setMessage(error.message);
+    }
+  };
+  if (loading) {
+    return <p className="p-5">Loading destinations...</p>;
+  }
+
+  return (
+    <div className="max-w-6xl mx-auto p-5">
+
+      <h1 className="text-3xl font-bold mb-6">
+        Package Management
+      </h1>
+
+      {/* Add / Edit Form */}
+      <div className="bg-white shadow rounded-xl p-6 mb-10">
+
+        <h2 className="text-xl font-semibold mb-5">
+          {editingId ? "Edit Package" : "Add New Package"}
+        </h2>
+
+        {message && (
+          <p className="mb-4 text-blue-600">
+            {message}
+          </p>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+
+          <input
+            type="text"
+            name="name"
+            placeholder="Package Name"
+            value={formData.name}
+            onChange={handleChange}
+            required
+            className="w-full border p-3 rounded"
+          />
+
+          <select
+            name="destinationId"
+            value={formData.destinationId}
+            onChange={handleChange}
+            required
+            className="w-full border p-3 rounded"
+          >
+            <option value="">Select Destination</option>
+
+            {destinations.map((destination) => (
+              <option
+                key={destination.id}
+                value={destination.id}
+              >
+                {destination.name}
+              </option>
+            ))}
+          </select>
+
+          <input
+            type="number"
+            name="price"
+            placeholder="Price"
+            value={formData.price}
+            onChange={handleChange}
+            min="1"
+            required
+            className="w-full border p-3 rounded"
+          />
+
+          <input
+            type="text"
+            name="duration"
+            placeholder="Duration (Example: 3 Days 2 Nights)"
+            value={formData.duration}
+            onChange={handleChange}
+            required
+            className="w-full border p-3 rounded"
+          />
+
+          <input
+            type="number"
+            name="maxTravelers"
+            placeholder="Maximum Travelers"
+            value={formData.maxTravelers}
+            onChange={handleChange}
+            min="1"
+            className="w-full border p-3 rounded"
+          />
+
+          <textarea
+            name="description"
+            placeholder="Package Description"
+            value={formData.description}
+            onChange={handleChange}
+            required
+            rows="4"
+            className="w-full border p-3 rounded"
+          />
+
+          <textarea
+            name="facilities"
+            placeholder="Facilities (Separate with commas)"
+            value={formData.facilities}
+            onChange={handleChange}
+            rows="3"
+            className="w-full border p-3 rounded"
+          />
+
+          <textarea
+            name="itinerary"
+            placeholder="Itinerary (Write each day's plan on a new line)"
+            value={formData.itinerary}
+            onChange={handleChange}
+            rows="5"
+            className="w-full border p-3 rounded"
+          />
+
+          <div className="flex gap-3">
+
+            <button
+              type="submit"
+              disabled={saving}
+              className="bg-blue-600 text-white px-6 py-3 rounded hover:bg-blue-700 disabled:opacity-50"
+            >
+              {saving
+                ? "Saving..."
+                : editingId
+                ? "Update Package"
+                : "Add Package"}
+            </button>
+
+            {editingId && (
+              <button
+                type="button"
+                onClick={resetForm}
+                className="bg-gray-500 text-white px-6 py-3 rounded hover:bg-gray-600"
+              >
+                Cancel Edit
+              </button>
+            )}
+
+          </div>
+
+        </form>
+      </div>
+
+      {/* Package List */}
+      <div>
+
+        <h2 className="text-2xl font-bold mb-5">
+          All Packages
+        </h2>
+
+        {packagesLoading ? (
+          <p>Loading packages...</p>
+        ) : packages.length === 0 ? (
+          <p>No packages found.</p>
+        ) : (
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+
+            {packages.map((pkg) => (
+
+              <div
+                key={pkg.id}
+                className="border rounded-xl p-5 shadow-sm"
+              >
+
+                <div className="flex justify-between items-start gap-3">
+
+                  <h3 className="text-lg font-bold">
+                    {pkg.name}
+                  </h3>
+
+                  <span
+                    className={
+                      pkg.status === "Active"
+                        ? "text-green-600 font-semibold"
+                        : "text-red-600 font-semibold"
+                    }
+                  >
+                    {pkg.status}
+                  </span>
+
+                </div>
+
+                <p className="mt-2">
+                  Destination: {pkg.destinationName}
+                </p>
+
+                <p>
+                  Duration: {pkg.duration}
+                </p>
+
+                <p>
+                  Price: ৳{pkg.price}
+                </p>
+
+                <div className="flex gap-3 mt-5">
+
+                  <button
+                    onClick={() => handleEdit(pkg)}
+                    className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
+                  >
+                    Edit
+                  </button>
+                  {pkg.status === "Active" ? (
+  <button
+    onClick={() => handleDeactivate(pkg.id)}
+    className="bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700"
+  >
+    Deactivate
+  </button>
+) : (
+  <button
+    onClick={() => handleActivate(pkg.id)}
+    className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700"
+  >
+    Activate
+  </button>
+)}
+
+                </div>
+
+              </div>
+
+            ))}
+
+          </div>
+
+        )}
+
+      </div>
+
+    </div>
+  );
+};
+
+export default AdminPackages;

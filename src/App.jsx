@@ -13,7 +13,11 @@ import About from './pages/About';
 import Contact from './pages/Contact';
 import DestinationsDetails from './pages/DestinationsDetails';
 import Login from './pages/Login';
+
 import AuthProvider from "./context/AuthContext";
+import PrivateRoute from "./components/PrivateRoute";
+import AdminDashboard from "./pages/AdminDashboard";
+import AdminPackages from "./pages/AdminPackages";
 
 function App() {
   return (
@@ -33,6 +37,25 @@ function App() {
               <Route path="/about" element={<About />} />
               <Route path="/contact" element={<Contact />} />
               <Route path="/login" element={<Login />} />
+
+              <Route
+                path="/admin"
+                element={
+                  <PrivateRoute allowedRoles={["admin"]}>
+                    <AdminDashboard />
+                  </PrivateRoute>
+                }
+              />
+
+              <Route
+                path="/admin/packages"
+                element={
+                  <PrivateRoute allowedRoles={["admin"]}>
+                    <AdminPackages />
+                  </PrivateRoute>
+                }
+              />
+
             </Routes>
           </main>
 

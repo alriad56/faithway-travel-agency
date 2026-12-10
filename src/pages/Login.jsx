@@ -10,19 +10,23 @@ const Login = () => {
 
   const navigate = useNavigate();
 
+ 
   const handleGoogleLogin = async () => {
-    setError("");
-    setLoading(true);
-
     try {
+      setLoading(true);
+      setError("");
+  
       await googleSignIn();
+  
       navigate("/");
+  
     } catch (error) {
-      setError(error.message);
+      setError(error.message || "Login failed");
     } finally {
       setLoading(false);
     }
   };
+  
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-100 px-4">
