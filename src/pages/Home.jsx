@@ -1,11 +1,39 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import SectionTitle from '../components/SectionTitle';
 import DestinationCard from '../components/DestinationCard';
 
-import { destinations } from '../data/destinations';
+
 
 const Home = () => {
+
+  const [destinations, setDestinations] = useState([]);
+const [loading, setLoading] = useState(true);
+const [error, setError] = useState('');
+
+useEffect(() => {
+  const fetchDestinations = async () => {
+    try {
+      const response = await fetch('http://localhost:5000/api/destinations');
+
+      if (!response.ok) {
+        throw new Error('Failed to fetch destinations');
+      }
+
+      const data = await response.json();
+      setDestinations(data);
+
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  fetchDestinations();
+}, []);
+
+
   const [searchQuery, setSearchQuery] = useState('');
   const navigate = useNavigate();
 
@@ -68,11 +96,17 @@ const Home = () => {
             title="Popular Destinations"
             subtitle="Explore the most loved places across Bangladesh and selected international spots."
           />
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {popularDestinations.map((dest) => (
-              <DestinationCard key={dest.id} destination={dest} />
-            ))}
-          </div>
+         {loading ? (
+  <p className="text-center py-10">Loading destinations...</p>
+) : error ? (
+  <p className="text-center py-10 text-red-500">{error}</p>
+) : (
+  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+    {popularDestinations.map((dest) => (
+      <DestinationCard key={dest.id} destination={dest} />
+    ))}
+  </div>
+)}
           <div className="text-center mt-10">
             <Link to="/destinations" className="btn-outline">
               View All Destinations

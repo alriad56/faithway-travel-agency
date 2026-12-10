@@ -1,10 +1,39 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import SectionTitle from '../components/SectionTitle';
 import DestinationCard from '../components/DestinationCard';
-import { destinations } from '../data/destinations';
+
 
 const Destinations = () => {
+
+  const [destinations, setDestinations] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+
+useEffect(() => {
+  const fetchDestinations = async () => {
+    try {
+      const response = await fetch('http://localhost:5000/api/destinations');
+
+      if (!response.ok) {
+        throw new Error('Failed to fetch destinations');
+      }
+
+      const data = await response.json();
+
+      setDestinations(data);
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  fetchDestinations();
+}, []);
+
+
   const [searchParams] = useSearchParams();
   const initialSearch = searchParams.get('search') || '';
   const [activeCategory, setActiveCategory] = useState('All');
@@ -23,7 +52,7 @@ const Destinations = () => {
         d.description.toLowerCase().includes(searchTerm.toLowerCase());
       return matchesCategory && matchesSearch;
     });
-  }, [activeCategory, searchTerm]);
+  }, [destinations, activeCategory, searchTerm]);
 
   return (
     <div>
@@ -66,7 +95,11 @@ const Destinations = () => {
             />
           </div>
 
-          {filtered.length === 0 ? (
+          {loading ? (
+  <p className="text-center py-16">Loading destinations...</p>
+) : error ? (
+  <p className="text-center py-16 text-red-500">{error}</p>
+) : filtered.length === 0 ? (
             <div className="text-center py-16">
               <p className="text-gray-500 text-lg">No destinations found matching your criteria.</p>
             </div>

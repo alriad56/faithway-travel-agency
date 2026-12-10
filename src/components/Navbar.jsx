@@ -1,8 +1,15 @@
-import { useState } from 'react';
-import { Link, NavLink } from 'react-router-dom';
+
+import { useContext, useState } from 'react';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { AuthContext } from '../context/AuthContext';
 
 const Navbar = () => {
   const [isOpen, setIsOpen] = useState(false);
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
+
+  const { user, loading, logout } = useContext(AuthContext);
+  console.log("Profile Photo URL:", user?.photoURL);
+  const navigate = useNavigate();
 
   const navLinks = [
     { name: 'Home', path: '/' },
@@ -12,23 +19,74 @@ const Navbar = () => {
     { name: 'Contact', path: '/contact' },
   ];
 
+  const handleLogout = async () => {
+    try {
+      await logout();
+      setIsProfileOpen(false);
+      setIsOpen(false);
+      navigate('/');
+    } catch (error) {
+      console.error('Logout failed:', error);
+    }
+  };
+
+  const ProfileMenu = () => (
+    <div className="relative">
+      <button
+        onClick={() => setIsProfileOpen(!isProfileOpen)}
+        className="flex items-center gap-2 rounded-full hover:bg-gray-100 p-1 transition"
+      >
+       <img
+  src={user.photoURL}
+  alt="Profile"
+  referrerPolicy="no-referrer"
+  className="w-10 h-10 rounded-full object-cover border-2 border-[#FF795B]"
+/>
+        <span className="text-sm font-semibold text-[#12304A]">
+          {user.displayName?.split(' ')[0] || 'Account'}
+        </span>
+      </button>
+
+      {isProfileOpen && (
+        <div className="absolute right-0 top-14 w-60 bg-white rounded-xl shadow-lg border border-gray-100 p-4 z-50">
+          <p className="font-semibold text-[#12304A]">
+            {user.displayName || 'User'}
+          </p>
+
+          <p className="text-xs text-gray-500 break-all mt-1">
+            {user.email}
+          </p>
+
+          <hr className="my-3" />
+
+          <button
+            onClick={handleLogout}
+            className="w-full text-left text-sm font-medium text-red-500 hover:bg-red-50 p-2 rounded-lg"
+          >
+            Logout
+          </button>
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md shadow-sm">
       <nav className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+
         <div className="flex items-center justify-between h-16 md:h-20">
+
           {/* Logo */}
           <Link to="/" className="flex items-center gap-2 group">
-            {/* <div className="w-10 h-10 rounded-full bg-[#12304A] flex items-center justify-center text-white font-bold text-lg group-hover:bg-[#FF795B] transition-colors duration-300">
-              T
-            </div> */}
             <span className="text-xl font-bold text-[#12304A] tracking-tight">
-    FaithWay
-    <span className="ml-2 text-[#FF795B]">Travel Agency</span>
-</span>
+              FaithWay
+              <span className="ml-2 text-[#FF795B]">Travel Agency</span>
+            </span>
           </Link>
 
           {/* Desktop Nav */}
           <div className="hidden md:flex items-center gap-8">
+
             {navLinks.map((link) => (
               <NavLink
                 key={link.path}
@@ -42,12 +100,27 @@ const Navbar = () => {
                 {link.name}
               </NavLink>
             ))}
+
             <Link
               to="/booking"
               className="btn-primary text-sm !py-2.5 !px-5"
             >
               Book Now
             </Link>
+
+            {!loading && (
+              user ? (
+                <ProfileMenu />
+              ) : (
+                <Link
+                  to="/login"
+                  className="btn-primary text-sm !py-2.5 !px-5"
+                >
+                  Login
+                </Link>
+              )
+            )}
+
           </div>
 
           {/* Mobile menu button */}
@@ -75,6 +148,7 @@ const Navbar = () => {
         {isOpen && (
           <div className="md:hidden pb-4 border-t border-gray-100">
             <div className="flex flex-col gap-1 pt-3">
+
               {navLinks.map((link) => (
                 <NavLink
                   key={link.path}
@@ -91,6 +165,7 @@ const Navbar = () => {
                   {link.name}
                 </NavLink>
               ))}
+
               <Link
                 to="/booking"
                 onClick={() => setIsOpen(false)}
@@ -98,9 +173,27 @@ const Navbar = () => {
               >
                 Book Now
               </Link>
+
+              {!loading && (
+                user ? (
+                  <div className="mt-3 px-3">
+                    <ProfileMenu />
+                  </div>
+                ) : (
+                  <Link
+                    to="/login"
+                    onClick={() => setIsOpen(false)}
+                    className="mt-2 btn-primary text-center text-sm"
+                  >
+                    Login
+                  </Link>
+                )
+              )}
+
             </div>
           </div>
         )}
+
       </nav>
     </header>
   );

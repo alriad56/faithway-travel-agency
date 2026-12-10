@@ -22,7 +22,7 @@ const DestinationCard = ({ destination }) => {
         </div>
         <p className="text-sm text-gray-600 mb-4 line-clamp-2">{destination.shortDesc}</p>
         <Link
-          to="/destinations"
+          to={`/destinations/${destination.id}`}
           className="inline-flex items-center text-sm font-medium text-[#3B82C4] hover:text-[#FF795B] transition-colors"
         >
           Explore More
