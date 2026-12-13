@@ -6,67 +6,146 @@ import { verifyRole } from "../middleware/verifyRole.js";
 
 const router = express.Router();
 
-// Get all active packages
+// Validate selected hotel
+const getSelectedHotel = async (db, hotelId, destinationId) => {
+  // Hotel selection is optional
+  if (hotelId === undefined || hotelId === null || hotelId === "") {
+    return {
+      hotelId: null,
+      hotelName: ""
+    };
+  }
+
+  const numericHotelId = Number(hotelId);
+
+  if (!Number.isInteger(numericHotelId) || numericHotelId <= 0) {
+    throw new Error("Invalid hotel ID");
+  }
+
+  const hotel = await db.collection("hotels").findOne({
+    id: numericHotelId,
+    destinationId,
+    status: "Active"
+  });
+
+  if (!hotel) {
+    throw new Error("Selected hotel is not available for this destination");
+  }
+
+  return {
+    hotelId: hotel.id,
+    hotelName: hotel.name
+  };
+};
+
+
+// Get all active packages (Customer)
 router.get("/", async (req, res) => {
   try {
-    const db = getDB();
-
-    const packages = await db
+    const packages = await getDB()
       .collection("packages")
-      .find({ status: "Active" })
+      .aggregate([
+        {
+          $match: {
+            status: "Active"
+          }
+        },
+        {
+          $lookup: {
+            from: "destinations",
+            localField: "destinationId",
+            foreignField: "id",
+            as: "destination"
+          }
+        },
+        {
+          $unwind: "$destination"
+        },
+        {
+          $match: {
+            $or: [
+              { "destination.status": "Active" },
+              { "destination.status": { $exists: false } }
+            ]
+          }
+        },
+        {
+          $project: {
+            destination: 0
+          }
+        }
+      ])
       .toArray();
 
     res.json(packages);
 
   } catch (error) {
+    console.error(error);
+
     res.status(500).json({
       message: "Failed to fetch packages"
     });
   }
 });
 
+
 // Get all packages (Admin only)
 router.get(
-    "/admin/all",
-    verifyFirebaseToken,
-    verifyRole(["admin"]),
-    async (req, res) => {
-      try {
-        const db = getDB();
-  
-        const packages = await db
-          .collection("packages")
-          .find({})
-          .sort({ id: -1 })
-          .toArray();
-  
-        res.json(packages);
-  
-      } catch (error) {
-        res.status(500).json({
-          message: "Failed to fetch admin packages"
-        });
-      }
+  "/admin/all",
+  verifyFirebaseToken,
+  verifyRole(["admin"]),
+  async (req, res) => {
+    try {
+      const packages = await getDB()
+        .collection("packages")
+        .find({})
+        .sort({ id: -1 })
+        .toArray();
+
+      res.json(packages);
+
+    } catch (error) {
+      console.error(error);
+
+      res.status(500).json({
+        message: "Failed to fetch admin packages"
+      });
     }
-  );
-  
-// Get single package
+  }
+);
+
+
+// Get single active package (Customer)
 router.get("/:id", async (req, res) => {
   try {
     const db = getDB();
     const id = Number(req.params.id);
 
-    if (Number.isNaN(id)) {
+    if (!Number.isInteger(id) || id <= 0) {
       return res.status(400).json({
         message: "Invalid package ID"
       });
     }
 
-    const pkg = await db
-      .collection("packages")
-      .findOne({ id: id, status: "Active" });
+    const pkg = await db.collection("packages").findOne({
+      id,
+      status: "Active"
+    });
 
     if (!pkg) {
+      return res.status(404).json({
+        message: "Package not found"
+      });
+    }
+
+    const destination = await db.collection("destinations").findOne({
+      id: pkg.destinationId
+    });
+
+    if (
+      !destination ||
+      destination.status === "Inactive"
+    ) {
       return res.status(404).json({
         message: "Package not found"
       });
@@ -75,11 +154,14 @@ router.get("/:id", async (req, res) => {
     res.json(pkg);
 
   } catch (error) {
+    console.error(error);
+
     res.status(500).json({
       message: "Failed to fetch package"
     });
   }
 });
+
 
 // Add new package (Admin only)
 router.post(
@@ -93,6 +175,7 @@ router.post(
       const {
         name,
         destinationId,
+        hotelId,
         price,
         duration,
         image,
@@ -103,13 +186,12 @@ router.post(
         maxTravelers
       } = req.body;
 
-      // Check required fields
       if (
-        !name ||
+        !name?.trim() ||
         !destinationId ||
         price === undefined ||
-        !duration ||
-        !description
+        !duration?.trim() ||
+        !description?.trim()
       ) {
         return res.status(400).json({
           message: "Please provide all required fields"
@@ -131,30 +213,50 @@ router.post(
       }
 
       // Check destination
-      const destination = await db
-        .collection("destinations")
-        .findOne({ id: numericDestinationId });
+      const destination = await db.collection("destinations").findOne({
+        id: numericDestinationId
+      });
 
-      if (!destination) {
+      if (!destination || destination.status === "Inactive") {
         return res.status(404).json({
-          message: "Destination not found"
+          message: "Active destination not found"
+        });
+      }
+
+      // Check selected hotel
+      let selectedHotel;
+
+      try {
+        selectedHotel = await getSelectedHotel(
+          db,
+          hotelId,
+          numericDestinationId
+        );
+      } catch (error) {
+        return res.status(400).json({
+          message: error.message
         });
       }
 
       // Generate package ID
-      const lastPackage = await db
-        .collection("packages")
-        .findOne({}, { sort: { id: -1 } });
+      const lastPackage = await db.collection("packages").findOne(
+        {},
+        { sort: { id: -1 } }
+      );
 
       const newId = lastPackage ? lastPackage.id + 1 : 1;
 
-      // Create package
       const newPackage = {
         id: newId,
         name: name.trim(),
+
         destinationId: numericDestinationId,
         destinationName: destination.name,
         category: destination.category,
+
+        hotelId: selectedHotel.hotelId,
+        hotelName: selectedHotel.hotelName,
+
         price: numericPrice,
         duration: duration.trim(),
         image: image || "",
@@ -163,6 +265,7 @@ router.post(
         itinerary: Array.isArray(itinerary) ? itinerary : [],
         facilities: Array.isArray(facilities) ? facilities : [],
         maxTravelers: Number(maxTravelers) || 20,
+
         status: "Active",
         createdAt: new Date()
       };
@@ -175,209 +278,238 @@ router.post(
       });
 
     } catch (error) {
-      console.log(error);
+      console.error(error);
 
       res.status(500).json({
         message: "Failed to add package"
       });
     }
   }
-  
 );
+
 
 // Update package (Admin only)
 router.put(
-    "/:id",
-    verifyFirebaseToken,
-    verifyRole(["admin"]),
-    async (req, res) => {
-      try {
-        const db = getDB();
-        const id = Number(req.params.id);
-  
-        if (!Number.isInteger(id) || id <= 0) {
-          return res.status(400).json({
-            message: "Invalid package ID"
-          });
-        }
-  
-        const {
-          name,
-          destinationId,
-          price,
-          duration,
-          description,
-          maxTravelers,
-          facilities,
-          itinerary
-        } = req.body;
-  
-        if (
-          !name?.trim() ||
-          !destinationId ||
-          !price ||
-          !duration?.trim() ||
-          !description?.trim()
-        ) {
-          return res.status(400).json({
-            message: "Please provide all required fields"
-          });
-        }
-  
-        const numericDestinationId = Number(destinationId);
-        const numericPrice = Number(price);
-  
-        if (
-          !Number.isInteger(numericDestinationId) ||
-          numericDestinationId <= 0 ||
-          !Number.isFinite(numericPrice) ||
-          numericPrice <= 0
-        ) {
-          return res.status(400).json({
-            message: "Invalid destination ID or price"
-          });
-        }
-  
-        const destination = await db
-          .collection("destinations")
-          .findOne({ id: numericDestinationId });
-  
-        if (!destination) {
-          return res.status(404).json({
-            message: "Destination not found"
-          });
-        }
-  
-        const result = await db.collection("packages").updateOne(
-          { id },
-          {
-            $set: {
-              name: name.trim(),
-              destinationId: numericDestinationId,
-              destinationName: destination.name,
-              category: destination.category,
-              price: numericPrice,
-              duration: duration.trim(),
-              description: description.trim(),
-              maxTravelers: Number(maxTravelers) || 20,
-              facilities: Array.isArray(facilities) ? facilities : [],
-              itinerary: Array.isArray(itinerary) ? itinerary : [],
-              updatedAt: new Date()
-            }
-          }
-        );
-  
-        if (result.matchedCount === 0) {
-          return res.status(404).json({
-            message: "Package not found"
-          });
-        }
-  
-        res.json({
-          message: "Package updated successfully"
-        });
-  
-      } catch (error) {
-        console.log(error);
-  
-        res.status(500).json({
-          message: "Failed to update package"
+  "/:id",
+  verifyFirebaseToken,
+  verifyRole(["admin"]),
+  async (req, res) => {
+    try {
+      const db = getDB();
+      const id = Number(req.params.id);
+
+      if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({
+          message: "Invalid package ID"
         });
       }
-    }
-  );
-  
-  
-  // Soft delete package (Admin only)
-  router.delete(
-    "/:id",
-    verifyFirebaseToken,
-    verifyRole(["admin"]),
-    async (req, res) => {
-      try {
-        const db = getDB();
-        const id = Number(req.params.id);
-  
-        if (!Number.isInteger(id) || id <= 0) {
-          return res.status(400).json({
-            message: "Invalid package ID"
-          });
-        }
-  
-        const result = await db.collection("packages").updateOne(
-          { id },
-          {
-            $set: {
-              status: "Inactive",
-              updatedAt: new Date()
-            }
-          }
-        );
-  
-        if (result.matchedCount === 0) {
-          return res.status(404).json({
-            message: "Package not found"
-          });
-        }
-  
-        res.json({
-          message: "Package deactivated successfully"
-        });
-  
-      } catch (error) {
-        console.log(error);
-  
-        res.status(500).json({
-          message: "Failed to deactivate package"
+
+      const {
+        name,
+        destinationId,
+        hotelId,
+        price,
+        duration,
+        description,
+        maxTravelers,
+        facilities,
+        itinerary,
+        image
+      } = req.body;
+
+      if (
+        !name?.trim() ||
+        !destinationId ||
+        price === undefined ||
+        !duration?.trim() ||
+        !description?.trim()
+      ) {
+        return res.status(400).json({
+          message: "Please provide all required fields"
         });
       }
+
+      const numericDestinationId = Number(destinationId);
+      const numericPrice = Number(price);
+
+      if (
+        !Number.isInteger(numericDestinationId) ||
+        numericDestinationId <= 0 ||
+        !Number.isFinite(numericPrice) ||
+        numericPrice <= 0
+      ) {
+        return res.status(400).json({
+          message: "Invalid destination ID or price"
+        });
+      }
+
+      const destination = await db.collection("destinations").findOne({
+        id: numericDestinationId
+      });
+
+      if (!destination || destination.status === "Inactive") {
+        return res.status(404).json({
+          message: "Active destination not found"
+        });
+      }
+
+      // Check selected hotel
+      let selectedHotel;
+
+      try {
+        selectedHotel = await getSelectedHotel(
+          db,
+          hotelId,
+          numericDestinationId
+        );
+      } catch (error) {
+        return res.status(400).json({
+          message: error.message
+        });
+      }
+
+      const updateData = {
+        name: name.trim(),
+
+        destinationId: numericDestinationId,
+        destinationName: destination.name,
+        category: destination.category,
+
+        hotelId: selectedHotel.hotelId,
+        hotelName: selectedHotel.hotelName,
+
+        price: numericPrice,
+        duration: duration.trim(),
+        description: description.trim(),
+        maxTravelers: Number(maxTravelers) || 20,
+        facilities: Array.isArray(facilities) ? facilities : [],
+        itinerary: Array.isArray(itinerary) ? itinerary : [],
+        updatedAt: new Date()
+      };
+
+      if (typeof image === "string" && image.trim()) {
+        updateData.image = image.trim();
+      }
+
+      const result = await db.collection("packages").updateOne(
+        { id },
+        {
+          $set: updateData
+        }
+      );
+
+      if (result.matchedCount === 0) {
+        return res.status(404).json({
+          message: "Package not found"
+        });
+      }
+
+      res.json({
+        message: "Package updated successfully"
+      });
+
+    } catch (error) {
+      console.error(error);
+
+      res.status(500).json({
+        message: "Failed to update package"
+      });
     }
-  );
-  
+  }
+);
+
+
+// Soft delete package (Admin only)
+router.delete(
+  "/:id",
+  verifyFirebaseToken,
+  verifyRole(["admin"]),
+  async (req, res) => {
+    try {
+      const db = getDB();
+      const id = Number(req.params.id);
+
+      if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({
+          message: "Invalid package ID"
+        });
+      }
+
+      const result = await db.collection("packages").updateOne(
+        { id },
+        {
+          $set: {
+            status: "Inactive",
+            updatedAt: new Date()
+          }
+        }
+      );
+
+      if (result.matchedCount === 0) {
+        return res.status(404).json({
+          message: "Package not found"
+        });
+      }
+
+      res.json({
+        message: "Package deactivated successfully"
+      });
+
+    } catch (error) {
+      console.error(error);
+
+      res.status(500).json({
+        message: "Failed to deactivate package"
+      });
+    }
+  }
+);
+
+
 // Activate package (Admin only)
 router.patch(
-    "/:id/activate",
-    verifyFirebaseToken,
-    verifyRole(["admin"]),
-    async (req, res) => {
-      try {
-        const db = getDB();
-        const id = Number(req.params.id);
-  
-        if (!Number.isInteger(id) || id <= 0) {
-          return res.status(400).json({
-            message: "Invalid package ID"
-          });
-        }
-  
-        const result = await db.collection("packages").updateOne(
-          { id },
-          {
-            $set: {
-              status: "Active",
-              updatedAt: new Date()
-            }
-          }
-        );
-  
-        if (result.matchedCount === 0) {
-          return res.status(404).json({
-            message: "Package not found"
-          });
-        }
-  
-        res.json({
-          message: "Package activated successfully"
-        });
-  
-      } catch (error) {
-        console.log(error);
-  
-        res.status(500).json({
-          message: "Failed to activate package"
+  "/:id/activate",
+  verifyFirebaseToken,
+  verifyRole(["admin"]),
+  async (req, res) => {
+    try {
+      const db = getDB();
+      const id = Number(req.params.id);
+
+      if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({
+          message: "Invalid package ID"
         });
       }
+
+      const result = await db.collection("packages").updateOne(
+        { id },
+        {
+          $set: {
+            status: "Active",
+            updatedAt: new Date()
+          }
+        }
+      );
+
+      if (result.matchedCount === 0) {
+        return res.status(404).json({
+          message: "Package not found"
+        });
+      }
+
+      res.json({
+        message: "Package activated successfully"
+      });
+
+    } catch (error) {
+      console.error(error);
+
+      res.status(500).json({
+        message: "Failed to activate package"
+      });
     }
-  );
-  
+  }
+);
+
 export default router;

@@ -8,9 +8,10 @@ import cors from "cors";
 import dotenv from "dotenv";
 import packageRoutes from "./routes/packageRoutes.js";
 import { connectDB } from "./config/db.js";
-
+import uploadRoutes from "./routes/uploadRoutes.js";
 import destinationRoutes from "./routes/destinationRoutes.js";
-
+import hotelRoutes from "./routes/hotelRoutes.js";
+import bookingRoutes from "./routes/bookingRoutes.js";
 dotenv.config();
 
 const app = express();
@@ -22,6 +23,9 @@ app.use("/api/destinations", destinationRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/packages", packageRoutes);
+app.use("/api/upload", uploadRoutes);
+app.use("/api/hotels", hotelRoutes);
+app.use("/api/bookings", bookingRoutes);
 const PORT = process.env.PORT || 5000;
 
 const startServer = async () => {

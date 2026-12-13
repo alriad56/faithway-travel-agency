@@ -1,7 +1,52 @@
 
+import { useState, useEffect, useContext } from "react";
 import { Link } from "react-router-dom";
+import { AuthContext } from "../context/AuthContext";
+
+const API_URL = "http://localhost:5000/api";
 
 const AdminDashboard = () => {
+  const { user } = useContext(AuthContext);
+
+  const [stats, setStats] = useState({
+    totalDestinations: 0,
+    totalPackages: 0,
+    totalBookings: 0
+  });
+
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchStats = async () => {
+      if (!user) return;
+
+      try {
+        const token = await user.getIdToken();
+
+        const response = await fetch(`${API_URL}/admin/stats`, {
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        });
+
+        if (!response.ok) {
+          throw new Error("Failed to load dashboard statistics");
+        }
+
+        const data = await response.json();
+
+        setStats(data);
+
+      } catch (error) {
+        console.log(error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchStats();
+  }, [user]);
+
   return (
     <div className="min-h-screen bg-gray-100 flex">
 
@@ -21,7 +66,12 @@ const AdminDashboard = () => {
             Dashboard
           </Link>
 
-          <p className="p-3">Destinations</p>
+          <Link
+            to="/admin/destinations"
+            className="block p-3 rounded-lg hover:bg-[#FF795B] transition"
+          >
+            Destinations
+          </Link>
 
           <Link
             to="/admin/packages"
@@ -29,8 +79,18 @@ const AdminDashboard = () => {
           >
             Packages
           </Link>
-
-          <p className="p-3">Bookings</p>
+          <Link
+  to="/admin/hotels"
+  className="block p-3 rounded-lg hover:bg-[#FF795B] transition"
+>
+  Hotels
+</Link>
+<Link
+  to="/admin/bookings"
+  className="block p-3 rounded-lg hover:bg-[#FF795B] transition"
+>
+  Bookings
+</Link>
           <p className="p-3">Customers</p>
           <p className="p-3">Employees</p>
 
@@ -53,18 +113,33 @@ const AdminDashboard = () => {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-8">
 
           <div className="bg-white p-6 rounded-xl shadow">
-            <h3 className="text-gray-500">Total Destinations</h3>
-            <p className="text-3xl font-bold mt-3">6</p>
+            <h3 className="text-gray-500">
+              Total Destinations
+            </h3>
+
+            <p className="text-3xl font-bold mt-3">
+              {loading ? "..." : stats.totalDestinations}
+            </p>
           </div>
 
           <div className="bg-white p-6 rounded-xl shadow">
-            <h3 className="text-gray-500">Total Packages</h3>
-            <p className="text-3xl font-bold mt-3">0</p>
+            <h3 className="text-gray-500">
+              Total Packages
+            </h3>
+
+            <p className="text-3xl font-bold mt-3">
+              {loading ? "..." : stats.totalPackages}
+            </p>
           </div>
 
           <div className="bg-white p-6 rounded-xl shadow">
-            <h3 className="text-gray-500">Total Bookings</h3>
-            <p className="text-3xl font-bold mt-3">0</p>
+            <h3 className="text-gray-500">
+              Total Bookings
+            </h3>
+
+            <p className="text-3xl font-bold mt-3">
+              {loading ? "..." : stats.totalBookings}
+            </p>
           </div>
 
         </div>

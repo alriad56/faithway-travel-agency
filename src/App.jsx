@@ -3,7 +3,7 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom';
 
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
-
+import AdminDestinations from "./pages/AdminDestinations";
 import Home from './pages/Home';
 import Destinations from './pages/Destinations';
 import Packages from './pages/Packages';
@@ -18,7 +18,8 @@ import AuthProvider from "./context/AuthContext";
 import PrivateRoute from "./components/PrivateRoute";
 import AdminDashboard from "./pages/AdminDashboard";
 import AdminPackages from "./pages/AdminPackages";
-
+import AdminHotels from "./pages/AdminHotels";
+import AdminBookings from "./pages/AdminBookings";
 function App() {
   return (
     <AuthProvider>
@@ -55,8 +56,32 @@ function App() {
                   </PrivateRoute>
                 }
               />
-
+            <Route
+          path="/admin/destinations"
+          element={
+            <PrivateRoute allowedRoles={["admin"]}>
+              <AdminDestinations />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/admin/hotels"
+          element={
+            <PrivateRoute allowedRoles={["admin"]}>
+              <AdminHotels />
+            </PrivateRoute>
+          }
+        />
+                    <Route
+  path="/admin/bookings"
+  element={
+    <PrivateRoute allowedRoles={["admin"]}>
+      <AdminBookings />
+    </PrivateRoute>
+  }
+/>
             </Routes>
+
           </main>
 
           <Footer />

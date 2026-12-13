@@ -9,17 +9,23 @@ const AdminPackages = () => {
 
   const [destinations, setDestinations] = useState([]);
   const [packages, setPackages] = useState([]);
+  const [hotels, setHotels] = useState([]);
 
   const [loading, setLoading] = useState(true);
   const [packagesLoading, setPackagesLoading] = useState(true);
+  const [hotelLoading, setHotelLoading] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const [message, setMessage] = useState("");
   const [editingId, setEditingId] = useState(null);
 
+  const [selectedImage, setSelectedImage] = useState(null);
+  const [imagePreview, setImagePreview] = useState("");
+
   const [formData, setFormData] = useState({
     name: "",
     destinationId: "",
+    hotelId: "",
     price: "",
     duration: "",
     maxTravelers: "20",
@@ -76,6 +82,7 @@ const AdminPackages = () => {
     }
   };
 
+  // Initial loading
   useEffect(() => {
     fetchDestinations();
   }, []);
@@ -86,14 +93,70 @@ const AdminPackages = () => {
     }
   }, [user]);
 
+  // Load hotels according to selected destination
+  useEffect(() => {
+    const fetchHotels = async () => {
+      if (!formData.destinationId) {
+        setHotels([]);
+        setHotelLoading(false);
+        return;
+      }
+
+      try {
+        setHotelLoading(true);
+
+        const response = await fetch(
+          `${API_URL}/hotels?destinationId=${formData.destinationId}`
+        );
+
+        if (!response.ok) {
+          throw new Error("Failed to load hotels");
+        }
+
+        const data = await response.json();
+        setHotels(data);
+      } catch (error) {
+        console.log(error);
+        setHotels([]);
+        setMessage("Failed to load hotels");
+      } finally {
+        setHotelLoading(false);
+      }
+    };
+
+    fetchHotels();
+  }, [formData.destinationId]);
+
+  // Handle image selection
+  const handleImageChange = (e) => {
+    const file = e.target.files[0];
+
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      setMessage("Please select an image file");
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setMessage("Image size must be less than 5 MB");
+      return;
+    }
+
+    setSelectedImage(file);
+    setImagePreview(URL.createObjectURL(file));
+    setMessage("");
+  };
+
   // Handle input changes
   const handleChange = (e) => {
     const { name, value } = e.target;
 
-    setFormData({
-      ...formData,
-      [name]: value
-    });
+    setFormData((prev) => ({
+      ...prev,
+      [name]: value,
+      ...(name === "destinationId" ? { hotelId: "" } : {})
+    }));
   };
 
   // Reset form
@@ -101,6 +164,7 @@ const AdminPackages = () => {
     setFormData({
       name: "",
       destinationId: "",
+      hotelId: "",
       price: "",
       duration: "",
       maxTravelers: "20",
@@ -109,7 +173,10 @@ const AdminPackages = () => {
       itinerary: ""
     });
 
+    setSelectedImage(null);
+    setImagePreview("");
     setEditingId(null);
+    setMessage("");
   };
 
   // Submit package
@@ -127,9 +194,37 @@ const AdminPackages = () => {
 
       const token = await user.getIdToken();
 
+      let imageUrl = "";
+
+      // Upload image to Cloudinary
+      if (selectedImage) {
+        const imageFormData = new FormData();
+        imageFormData.append("image", selectedImage);
+
+        const uploadResponse = await fetch(
+          `${API_URL}/upload/package-image`,
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${token}`
+            },
+            body: imageFormData
+          }
+        );
+
+        const uploadData = await uploadResponse.json();
+
+        if (!uploadResponse.ok) {
+          throw new Error(uploadData.message || "Image upload failed");
+        }
+
+        imageUrl = uploadData.imageUrl;
+      }
+
       const packageData = {
         name: formData.name,
         destinationId: Number(formData.destinationId),
+        hotelId: formData.hotelId || null,
         price: Number(formData.price),
         duration: formData.duration,
         maxTravelers: Number(formData.maxTravelers),
@@ -149,6 +244,11 @@ const AdminPackages = () => {
           }))
           .filter((item) => item.details !== "")
       };
+
+      // Add image URL only when a new image is uploaded
+      if (imageUrl) {
+        packageData.image = imageUrl;
+      }
 
       const url = editingId
         ? `${API_URL}/packages/${editingId}`
@@ -195,6 +295,7 @@ const AdminPackages = () => {
     setFormData({
       name: pkg.name || "",
       destinationId: String(pkg.destinationId || ""),
+      hotelId: pkg.hotelId ? String(pkg.hotelId) : "",
       price: String(pkg.price || ""),
       duration: pkg.duration || "",
       maxTravelers: String(pkg.maxTravelers || 20),
@@ -206,6 +307,10 @@ const AdminPackages = () => {
         ? pkg.itinerary.map((item) => item.details).join("\n")
         : ""
     });
+
+    // Show existing package image
+    setSelectedImage(null);
+    setImagePreview(pkg.image || "");
 
     setMessage("");
 
@@ -252,11 +357,12 @@ const AdminPackages = () => {
       setMessage(error.message);
     }
   };
-// Activate package
-const handleActivate = async (id) => {
+
+  // Activate package
+  const handleActivate = async (id) => {
     try {
       const token = await user.getIdToken();
-  
+
       const response = await fetch(
         `${API_URL}/packages/${id}/activate`,
         {
@@ -266,21 +372,22 @@ const handleActivate = async (id) => {
           }
         }
       );
-  
+
       const data = await response.json();
-  
+
       if (!response.ok) {
         throw new Error(data.message || "Failed to activate package");
       }
-  
+
       setMessage("Package activated successfully!");
       await fetchPackages();
-  
+
     } catch (error) {
       console.log(error);
       setMessage(error.message);
     }
   };
+
   if (loading) {
     return <p className="p-5">Loading destinations...</p>;
   }
@@ -307,6 +414,29 @@ const handleActivate = async (id) => {
 
         <form onSubmit={handleSubmit} className="space-y-4">
 
+          {/* Package Image */}
+          <div>
+            <label className="block font-medium mb-2">
+              Package Image
+            </label>
+
+            <input
+              type="file"
+              accept="image/*"
+              onChange={handleImageChange}
+              className="w-full border p-3 rounded"
+            />
+
+            {imagePreview && (
+              <img
+                src={imagePreview}
+                alt="Package Preview"
+                className="mt-3 w-48 h-32 object-cover rounded-lg"
+              />
+            )}
+          </div>
+
+          {/* Package Name */}
           <input
             type="text"
             name="name"
@@ -317,25 +447,68 @@ const handleActivate = async (id) => {
             className="w-full border p-3 rounded"
           />
 
-          <select
-            name="destinationId"
-            value={formData.destinationId}
-            onChange={handleChange}
-            required
-            className="w-full border p-3 rounded"
-          >
-            <option value="">Select Destination</option>
+          {/* Destination Selection */}
+          <div>
+            <label className="block font-medium mb-2">
+              Select Destination
+            </label>
 
-            {destinations.map((destination) => (
-              <option
-                key={destination.id}
-                value={destination.id}
-              >
-                {destination.name}
+            <select
+              name="destinationId"
+              value={formData.destinationId}
+              onChange={handleChange}
+              required
+              className="w-full border p-3 rounded"
+            >
+              <option value="">Select Destination</option>
+
+              {destinations.map((destination) => (
+                <option
+                  key={destination.id}
+                  value={destination.id}
+                >
+                  {destination.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Hotel Selection */}
+          <div>
+            <label className="block font-medium mb-2">
+              Select Hotel (Optional)
+            </label>
+
+            <select
+              name="hotelId"
+              value={formData.hotelId}
+              onChange={handleChange}
+              disabled={!formData.destinationId || hotelLoading}
+              className="w-full border p-3 rounded disabled:bg-gray-100"
+            >
+              <option value="">
+                {hotelLoading
+                  ? "Loading hotels..."
+                  : !formData.destinationId
+                  ? "Select destination first"
+                  : hotels.length === 0
+                  ? "No hotels available"
+                  : "No hotel selected"}
               </option>
-            ))}
-          </select>
 
+              {hotels.map((hotel) => (
+                <option key={hotel.id} value={hotel.id}>
+                  {hotel.name} - {hotel.location}
+                </option>
+              ))}
+            </select>
+
+            <p className="text-sm text-gray-500 mt-2">
+              Select a hotel associated with this destination.
+            </p>
+          </div>
+
+          {/* Price */}
           <input
             type="number"
             name="price"
@@ -347,6 +520,7 @@ const handleActivate = async (id) => {
             className="w-full border p-3 rounded"
           />
 
+          {/* Duration */}
           <input
             type="text"
             name="duration"
@@ -357,6 +531,7 @@ const handleActivate = async (id) => {
             className="w-full border p-3 rounded"
           />
 
+          {/* Maximum Travelers */}
           <input
             type="number"
             name="maxTravelers"
@@ -367,6 +542,7 @@ const handleActivate = async (id) => {
             className="w-full border p-3 rounded"
           />
 
+          {/* Description */}
           <textarea
             name="description"
             placeholder="Package Description"
@@ -377,6 +553,7 @@ const handleActivate = async (id) => {
             className="w-full border p-3 rounded"
           />
 
+          {/* Facilities */}
           <textarea
             name="facilities"
             placeholder="Facilities (Separate with commas)"
@@ -386,6 +563,7 @@ const handleActivate = async (id) => {
             className="w-full border p-3 rounded"
           />
 
+          {/* Itinerary */}
           <textarea
             name="itinerary"
             placeholder="Itinerary (Write each day's plan on a new line)"
@@ -469,6 +647,10 @@ const handleActivate = async (id) => {
                 </p>
 
                 <p>
+                  Hotel: {pkg.hotelName || "No hotel selected"}
+                </p>
+
+                <p>
                   Duration: {pkg.duration}
                 </p>
 
@@ -484,21 +666,22 @@ const handleActivate = async (id) => {
                   >
                     Edit
                   </button>
+
                   {pkg.status === "Active" ? (
-  <button
-    onClick={() => handleDeactivate(pkg.id)}
-    className="bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700"
-  >
-    Deactivate
-  </button>
-) : (
-  <button
-    onClick={() => handleActivate(pkg.id)}
-    className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700"
-  >
-    Activate
-  </button>
-)}
+                    <button
+                      onClick={() => handleDeactivate(pkg.id)}
+                      className="bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700"
+                    >
+                      Deactivate
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => handleActivate(pkg.id)}
+                      className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700"
+                    >
+                      Activate
+                    </button>
+                  )}
 
                 </div>
 
