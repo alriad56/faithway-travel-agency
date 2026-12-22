@@ -5,7 +5,10 @@ import {
   GoogleAuthProvider,
   onAuthStateChanged,
   signInWithPopup,
-  signOut
+  signOut,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  updateProfile
 } from "firebase/auth";
 
 import { auth } from "../firebase/firebase.config";
@@ -46,6 +49,7 @@ const AuthProvider = ({ children }) => {
 
           setDbUser(data.user);
           console.log("MongoDB User:", data.user);
+
         } catch (error) {
           console.log(error.message);
           setDbUser(null);
@@ -61,10 +65,59 @@ const AuthProvider = ({ children }) => {
     return () => unsubscribe();
   }, []);
 
+  // Google Login
   const googleSignIn = () => {
     return signInWithPopup(auth, googleProvider);
   };
 
+  // Email and Password Registration
+  const registerUser = async (name, email, password, phone, role) => {
+    const result = await createUserWithEmailAndPassword(
+      auth,
+      email,
+      password
+    );
+
+    await updateProfile(result.user, {
+      displayName: name
+    });
+
+    const idToken = await result.user.getIdToken();
+
+    const response = await fetch(
+      "http://localhost:5000/api/auth/register",
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${idToken}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          name,
+          phone,
+          role
+        })
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      await signOut(auth);
+      throw new Error(data.message || "Registration failed");
+    }
+
+    setDbUser(data.user);
+
+    return data;
+  };
+
+  // Email and Password Login
+  const emailSignIn = (email, password) => {
+    return signInWithEmailAndPassword(auth, email, password);
+  };
+
+  // Logout
   const logout = () => {
     return signOut(auth);
   };
@@ -74,6 +127,8 @@ const AuthProvider = ({ children }) => {
     dbUser,
     loading,
     googleSignIn,
+    registerUser,
+    emailSignIn,
     logout
   };
 
