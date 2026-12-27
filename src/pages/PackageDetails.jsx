@@ -13,7 +13,7 @@ const PackageDetails = () => {
     const fetchPackage = async () => {
       try {
         const response = await fetch(
-          `http://localhost:5000/api/packages/${id}`
+         `${import.meta.env.VITE_API_URL}/api/packages/${id}`
         );
 
         if (!response.ok) {

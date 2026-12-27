@@ -1,6 +1,6 @@
 
 import { createContext, useEffect, useState } from "react";
-
+import API_URL from "../api/api";
 import {
   GoogleAuthProvider,
   onAuthStateChanged,
@@ -12,7 +12,7 @@ import {
 } from "firebase/auth";
 
 import { auth } from "../firebase/firebase.config";
-
+import API_URL from "../api/api";
 export const AuthContext = createContext(null);
 
 const googleProvider = new GoogleAuthProvider();
@@ -21,7 +21,7 @@ const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [dbUser, setDbUser] = useState(null);
   const [loading, setLoading] = useState(true);
-
+  
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       setUser(currentUser);
@@ -31,7 +31,7 @@ const AuthProvider = ({ children }) => {
           const idToken = await currentUser.getIdToken();
 
           const response = await fetch(
-            "http://localhost:5000/api/auth/sync",
+            `${API_URL}/api/auth/sync`,
             {
               method: "POST",
               headers: {
@@ -85,7 +85,7 @@ const AuthProvider = ({ children }) => {
     const idToken = await result.user.getIdToken();
 
     const response = await fetch(
-      "http://localhost:5000/api/auth/register",
+      `${API_URL}/api/auth/register`,
       {
         method: "POST",
         headers: {

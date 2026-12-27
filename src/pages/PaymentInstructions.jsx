@@ -23,7 +23,7 @@ function PaymentInstructions() {
       const token = await user.getIdToken();
 
       const response = await fetch(
-        `http://localhost:5000/api/bookings/${bookingId}/payment-details`,
+       `${import.meta.env.VITE_API_URL}/api/bookings/${bookingId}/payment-details`,
         {
           headers: {
             Authorization: `Bearer ${token}`
@@ -99,7 +99,7 @@ function PaymentInstructions() {
       const token = await user.getIdToken();
 
       const response = await fetch(
-        "http://localhost:5000/api/payments/submit",
+        `${import.meta.env.VITE_API_URL}/api/payments/submit`,
         {
           method: "POST",
           headers: {

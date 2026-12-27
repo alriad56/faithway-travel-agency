@@ -14,7 +14,7 @@ const [error, setError] = useState('');
 useEffect(() => {
   const fetchDestinations = async () => {
     try {
-      const response = await fetch('http://localhost:5000/api/destinations');
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/destinations`);
 
       if (!response.ok) {
         throw new Error('Failed to fetch destinations');
