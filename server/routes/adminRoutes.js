@@ -4,6 +4,7 @@ import { verifyFirebaseToken } from "../middleware/verifyFirebaseToken.js";
 import { verifyRole } from "../middleware/verifyRole.js";
 import { getDB } from "../config/db.js";
 import { ObjectId } from "mongodb";
+
 const router = express.Router();
 
 router.get(
@@ -17,51 +18,57 @@ router.get(
   }
 );
 
+// Dashboard Stats
 router.get(
-    "/stats",
-    verifyFirebaseToken,
-    verifyRole(["admin"]),
-    async (req, res) => {
-      try {
-        const db = getDB();
-  
-        const totalDestinations = await db
-          .collection("destinations")
-          .countDocuments();
-  
-        const totalPackages = await db
-          .collection("packages")
-          .countDocuments();
-  
-        const totalBookings = await db
-          .collection("bookings")
-          .countDocuments();
-  
-        const totalCustomers = await db
-          .collection("users")
-          .countDocuments({ role: "customer" });
-  
-        const totalEmployees = await db
-          .collection("users")
-          .countDocuments({ role: "employee" });
-  
-        res.json({
-          totalDestinations,
-          totalPackages,
-          totalBookings,
-          totalCustomers,
-          totalEmployees
-        });
-  
-      } catch (error) {
-        res.status(500).json({
-          message: "Failed to load dashboard stats"
-        });
-      }
-    }
-  );
+  "/stats",
+  verifyFirebaseToken,
+  verifyRole(["admin"]),
+  async (req, res) => {
+    try {
+      const db = getDB();
 
-  
+      const totalDestinations = await db
+        .collection("destinations")
+        .countDocuments();
+
+      const totalPackages = await db
+        .collection("packages")
+        .countDocuments();
+
+      // Draft bookings are excluded
+      const totalBookings = await db
+        .collection("bookings")
+        .countDocuments({
+          status: { $ne: "Draft" }
+        });
+
+      const totalCustomers = await db
+        .collection("users")
+        .countDocuments({ role: "customer" });
+
+      const totalEmployees = await db
+        .collection("users")
+        .countDocuments({ role: "employee" });
+
+      res.json({
+        totalDestinations,
+        totalPackages,
+        totalBookings,
+        totalCustomers,
+        totalEmployees
+      });
+
+    } catch (error) {
+      console.error("Dashboard Stats Error:", error);
+
+      res.status(500).json({
+        message: "Failed to load dashboard stats"
+      });
+    }
+  }
+);
+
+
 // Business Analytics Report
 router.get(
   "/analytics",
@@ -105,7 +112,9 @@ router.get(
         ? new Date(Date.UTC(year, month, 1) - 6 * 60 * 60 * 1000)
         : new Date(Date.UTC(year + 1, 0, 1) - 6 * 60 * 60 * 1000);
 
+      // Draft bookings are excluded from all analytics
       const matchStage = {
+        status: { $ne: "Draft" },
         createdAt: {
           $gte: startDate,
           $lt: endDate
@@ -120,6 +129,7 @@ router.get(
         {
           $group: {
             _id: null,
+
             totalBookings: { $sum: 1 },
 
             confirmedBookings: {
@@ -193,7 +203,9 @@ router.get(
                 timezone: "Asia/Dhaka"
               }
             },
+
             totalBookings: { $sum: 1 },
+
             confirmedBookingValue: {
               $sum: {
                 $cond: [
@@ -284,7 +296,8 @@ router.get(
   }
 );
 
-  // Get all bookings
+
+// Get all bookings
 router.get(
   "/bookings",
   verifyFirebaseToken,
@@ -295,7 +308,9 @@ router.get(
 
       const bookings = await db
         .collection("bookings")
-        .find({})
+        .find({
+          status: { $ne: "Draft" }
+        })
         .sort({ createdAt: -1 })
         .toArray();
 
@@ -303,6 +318,7 @@ router.get(
 
     } catch (error) {
       console.error("Admin Bookings Error:", error);
+
       res.status(500).json({
         message: "Failed to load bookings"
       });
@@ -328,9 +344,11 @@ router.patch(
         });
       }
 
-      if (!["Confirmed", "Rejected"].includes(status)) {
+      // Booking cannot be manually confirmed.
+      // It must be confirmed through payment approval.
+      if (status !== "Rejected") {
         return res.status(400).json({
-          message: "Invalid booking status"
+          message: "Booking confirmation requires verified payment."
         });
       }
 
@@ -341,7 +359,7 @@ router.patch(
         },
         {
           $set: {
-            status,
+            status: "Rejected",
             updatedAt: new Date(),
             updatedBy: req.user.uid
           }
@@ -355,18 +373,274 @@ router.patch(
       }
 
       res.json({
-        message: `Booking ${status.toLowerCase()} successfully`
+        message: "Booking rejected successfully"
       });
 
     } catch (error) {
       console.error("Booking Status Update Error:", error);
+
       res.status(500).json({
         message: "Failed to update booking status"
       });
     }
   }
 );
-  
+
+
+// Get all payment submissions (Admin only)
+router.get(
+  "/payments",
+  verifyFirebaseToken,
+  verifyRole(["admin"]),
+  async (req, res) => {
+    try {
+      const db = getDB();
+
+      const payments = await db.collection("payments")
+        .find({})
+        .sort({ createdAt: -1 })
+        .toArray();
+
+      res.json(payments);
+
+    } catch (error) {
+      console.error("Get Payments Error:", error);
+
+      res.status(500).json({
+        message: "Failed to load payments"
+      });
+    }
+  }
+);
+
+
+// Approve payment (Admin only)
+router.patch(
+  "/payments/:id/approve",
+  verifyFirebaseToken,
+  verifyRole(["admin"]),
+  async (req, res) => {
+    try {
+      const db = getDB();
+      const { id } = req.params;
+
+      if (!ObjectId.isValid(id)) {
+        return res.status(400).json({
+          message: "Invalid payment ID"
+        });
+      }
+
+      const payment = await db.collection("payments").findOne({
+        _id: new ObjectId(id),
+        status: "Submitted"
+      });
+
+      if (!payment) {
+        return res.status(404).json({
+          message: "Pending payment not found or already processed"
+        });
+      }
+
+      const booking = await db.collection("bookings").findOne({
+        _id: payment.bookingId
+      });
+
+      if (!booking) {
+        return res.status(404).json({
+          message: "Related booking not found"
+        });
+      }
+
+      if (booking.status === "Rejected") {
+        return res.status(400).json({
+          message: "Cannot approve payment for a rejected booking"
+        });
+      }
+
+      const paymentSummary = booking.paymentSummary;
+
+      if (!paymentSummary) {
+        return res.status(400).json({
+          message: "Booking payment information not found"
+        });
+      }
+
+      const amount = Number(payment.amount);
+      const paidAmount = Number(paymentSummary.paidAmount || 0);
+      const totalAmount = Number(paymentSummary.totalAmount);
+
+      if (
+        !Number.isFinite(amount) ||
+        amount <= 0 ||
+        !Number.isFinite(totalAmount) ||
+        totalAmount <= 0
+      ) {
+        return res.status(400).json({
+          message: "Invalid payment amount"
+        });
+      }
+
+      const dueBeforePayment = totalAmount - paidAmount;
+
+      if (amount > dueBeforePayment) {
+        return res.status(400).json({
+          message: "Payment amount exceeds the remaining due"
+        });
+      }
+
+      // Prevent approving the same payment twice
+      const paymentUpdate = await db.collection("payments").updateOne(
+        {
+          _id: payment._id,
+          status: "Submitted"
+        },
+        {
+          $set: {
+            status: "Approved",
+            verifiedAt: new Date(),
+            verifiedBy: req.user.uid
+          }
+        }
+      );
+
+      if (paymentUpdate.modifiedCount === 0) {
+        return res.status(409).json({
+          message: "This payment has already been processed"
+        });
+      }
+
+      const newPaidAmount = paidAmount + amount;
+      const newDueAmount = Math.max(0, totalAmount - newPaidAmount);
+
+      const newPaymentStatus = newDueAmount === 0
+        ? "Paid"
+        : "Partially Paid";
+
+      await db.collection("bookings").updateOne(
+        {
+          _id: booking._id
+        },
+        {
+          $set: {
+            "paymentSummary.paidAmount": newPaidAmount,
+            "paymentSummary.dueAmount": newDueAmount,
+            "paymentSummary.status": newPaymentStatus,
+            status: "Confirmed",
+            updatedAt: new Date()
+          }
+        }
+      );
+
+      res.json({
+        message: "Payment approved successfully",
+        paymentStatus: newPaymentStatus,
+        paidAmount: newPaidAmount,
+        dueAmount: newDueAmount
+      });
+
+    } catch (error) {
+      console.error("Approve Payment Error:", error);
+
+      res.status(500).json({
+        message: "Failed to approve payment"
+      });
+    }
+  }
+);
+
+
+// Reject payment (Admin only)
+router.patch(
+  "/payments/:id/reject",
+  verifyFirebaseToken,
+  verifyRole(["admin"]),
+  async (req, res) => {
+    try {
+      const db = getDB();
+      const { id } = req.params;
+
+      if (!ObjectId.isValid(id)) {
+        return res.status(400).json({
+          message: "Invalid payment ID"
+        });
+      }
+
+      const payment = await db.collection("payments").findOne({
+        _id: new ObjectId(id),
+        status: "Submitted"
+      });
+
+      if (!payment) {
+        return res.status(404).json({
+          message: "Pending payment not found or already processed"
+        });
+      }
+
+      const booking = await db.collection("bookings").findOne({
+        _id: payment.bookingId
+      });
+
+      if (!booking) {
+        return res.status(404).json({
+          message: "Related booking not found"
+        });
+      }
+
+      const paymentUpdate = await db.collection("payments").updateOne(
+        {
+          _id: payment._id,
+          status: "Submitted"
+        },
+        {
+          $set: {
+            status: "Rejected",
+            verifiedAt: new Date(),
+            verifiedBy: req.user.uid
+          }
+        }
+      );
+
+      if (paymentUpdate.modifiedCount === 0) {
+        return res.status(409).json({
+          message: "This payment has already been processed"
+        });
+      }
+
+      const paidAmount = Number(
+        booking.paymentSummary?.paidAmount || 0
+      );
+
+      const paymentStatus = paidAmount > 0
+        ? "Partially Paid"
+        : "Unpaid";
+
+      await db.collection("bookings").updateOne(
+        {
+          _id: booking._id
+        },
+        {
+          $set: {
+            "paymentSummary.status": paymentStatus,
+            updatedAt: new Date()
+          }
+        }
+      );
+
+      res.json({
+        message: "Payment rejected successfully"
+      });
+
+    } catch (error) {
+      console.error("Reject Payment Error:", error);
+
+      res.status(500).json({
+        message: "Failed to reject payment"
+      });
+    }
+  }
+);
+
+
 // Get all employees
 router.get(
   "/employees",
@@ -392,6 +666,7 @@ router.get(
     }
   }
 );
+
 
 // Promote customer to employee
 router.patch(
@@ -444,6 +719,7 @@ router.patch(
   }
 );
 
+
 // Deactivate employee
 router.patch(
   "/employees/:id/deactivate",
@@ -494,6 +770,7 @@ router.patch(
   }
 );
 
+
 // Activate employee
 router.patch(
   "/employees/:id/activate",
@@ -543,6 +820,8 @@ router.patch(
     }
   }
 );
+
+
 // Get all customers
 router.get(
   "/customers",
@@ -578,4 +857,5 @@ router.get(
     }
   }
 );
+
 export default router;

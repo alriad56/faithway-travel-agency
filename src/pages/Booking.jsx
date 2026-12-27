@@ -11,6 +11,7 @@ const Booking = () => {
   const navigate = useNavigate();
 
   const packageId = searchParams.get("package");
+  const existingDraftId = searchParams.get("draft");
 
   const [pkg, setPkg] = useState(null);
   const [hotels, setHotels] = useState([]);
@@ -19,6 +20,9 @@ const Booking = () => {
   const [hotelLoading, setHotelLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
+  const [draftId, setDraftId] = useState("");
+  const [draftReady, setDraftReady] = useState(false);
+  const [saveStatus, setSaveStatus] = useState("");
   const [message, setMessage] = useState("");
 
   const [formData, setFormData] = useState({
@@ -73,6 +77,95 @@ const Booking = () => {
     }
   }, [user]);
 
+  // Create a new draft or load an existing draft
+  useEffect(() => {
+    const setupDraft = async () => {
+      if (!pkg || !user) return;
+
+      try {
+        setDraftReady(false);
+        setSaveStatus("");
+
+        const token = await user.getIdToken();
+
+        // Resume an existing draft
+        if (existingDraftId) {
+          const response = await fetch(
+            `${API_URL}/bookings/drafts/${existingDraftId}`,
+            {
+              headers: {
+                Authorization: `Bearer ${token}`
+              }
+            }
+          );
+
+          const data = await response.json();
+
+          if (!response.ok) {
+            throw new Error(data.message || "Could not load draft");
+          }
+
+          const draft = data.draft || data;
+
+          setDraftId(String(draft._id || existingDraftId));
+
+          setFormData({
+            name: draft.customer?.name || user.displayName || "",
+            email: draft.customer?.email || user.email || "",
+            phone: draft.customer?.phone || "",
+            travelDate: draft.travelDate || "",
+            travelers: String(draft.travelers || 1),
+            hotelId: draft.hotelId ? String(draft.hotelId) : "",
+            paymentPlan: draft.paymentPlan || "advance"
+          });
+
+        } else {
+          // Create a new draft
+          const response = await fetch(
+            `${API_URL}/bookings/drafts`,
+            {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${token}`
+              },
+              body: JSON.stringify({
+                packageId: pkg.id
+              })
+            }
+          );
+
+          const data = await response.json();
+
+          if (!response.ok) {
+            throw new Error(data.message || "Could not create draft");
+          }
+
+          const newDraftId =
+            data.draftId ||
+            data.bookingId ||
+            data.draft?._id ||
+            data._id;
+
+          if (!newDraftId) {
+            throw new Error("Draft ID was not returned by the server");
+          }
+
+          setDraftId(String(newDraftId));
+        }
+
+        setDraftReady(true);
+
+      } catch (error) {
+        console.log(error);
+        setMessage(error.message);
+        setSaveStatus("Draft could not be loaded or created");
+      }
+    };
+
+    setupDraft();
+  }, [pkg, user, existingDraftId]);
+
   // Load hotels for selected destination
   useEffect(() => {
     const fetchHotels = async () => {
@@ -114,6 +207,57 @@ const Booking = () => {
     }));
   };
 
+  // Auto-save draft after form changes
+  useEffect(() => {
+    if (!draftReady || !draftId || !user || submitting) return;
+
+    const saveDraft = async () => {
+      try {
+        setSaveStatus("Saving...");
+
+        const token = await user.getIdToken();
+
+        const response = await fetch(
+          `${API_URL}/bookings/drafts/${draftId}`,
+          {
+            method: "PATCH",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`
+            },
+            body: JSON.stringify({
+              customer: {
+                name: formData.name,
+                phone: formData.phone
+              },
+              travelDate: formData.travelDate,
+              travelers: Number(formData.travelers),
+              hotelId: formData.hotelId || null,
+              paymentPlan: formData.paymentPlan
+            })
+          }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.message || "Draft save failed");
+        }
+
+        setSaveStatus("All changes saved");
+
+      } catch (error) {
+        console.log(error);
+        setSaveStatus("Could not save changes");
+      }
+    };
+
+    const timer = setTimeout(saveDraft, 1000);
+
+    return () => clearTimeout(timer);
+
+  }, [formData, draftId, draftReady, user, submitting]);
+
   // Calculate package total
   const totalPrice = pkg
     ? pkg.price * Number(formData.travelers)
@@ -137,6 +281,11 @@ const Booking = () => {
       return;
     }
 
+    if (!draftId || !draftReady) {
+      setMessage("Please wait. Your draft is being prepared.");
+      return;
+    }
+
     if (!formData.travelDate) {
       setMessage("Please select your travel date.");
       return;
@@ -152,6 +301,8 @@ const Booking = () => {
       );
 
       const bookingData = {
+        draftId,
+
         packageId: pkg.id,
 
         hotelId: selectedHotel ? selectedHotel.id : null,
@@ -182,7 +333,6 @@ const Booking = () => {
         throw new Error(data.message || "Booking failed");
       }
 
-      // Redirect to Payment Instructions Page
       navigate(`/payment-instructions/${data.bookingId}`);
 
     } catch (error) {
@@ -240,9 +390,13 @@ const Booking = () => {
   return (
     <div className="max-w-5xl mx-auto px-5 py-10">
 
-      <h1 className="text-3xl font-bold text-[#12304A] mb-8">
+      <h1 className="text-3xl font-bold text-[#12304A] mb-2">
         Complete Your Booking
       </h1>
+
+      <p className="text-sm text-gray-500 mb-8">
+        {saveStatus || "Preparing your booking..."}
+      </p>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
 
@@ -297,7 +451,7 @@ const Booking = () => {
           </h2>
 
           {message && (
-            <p className="mb-4 text-blue-600">
+            <p className="mb-4 text-red-600">
               {message}
             </p>
           )}
@@ -507,10 +661,14 @@ const Booking = () => {
             {/* Submit */}
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || !draftReady}
               className="w-full bg-[#FF795B] text-white py-3 rounded-lg font-semibold hover:opacity-90 disabled:opacity-60"
             >
-              {submitting ? "Submitting..." : "Continue to Payment"}
+              {submitting
+                ? "Submitting..."
+                : !draftReady
+                ? "Preparing Booking..."
+                : "Continue to Payment"}
             </button>
 
           </form>

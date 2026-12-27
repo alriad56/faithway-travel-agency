@@ -11,7 +11,6 @@ router.post("/submit", verifyFirebaseToken, async (req, res) => {
   try {
     const { bookingId, trxId, senderLastTwoDigits } = req.body;
 
-    // Validate required fields
     if (!bookingId || !trxId || !senderLastTwoDigits) {
       return res.status(400).json({
         message: "All payment fields are required."
@@ -30,17 +29,16 @@ router.post("/submit", verifyFirebaseToken, async (req, res) => {
       });
     }
 
-    const cleanTrxId = trxId.trim();
-
-    if (!cleanTrxId) {
+    if (typeof trxId !== "string" || !trxId.trim()) {
       return res.status(400).json({
         message: "Transaction ID is required."
       });
     }
 
+    const cleanTrxId = trxId.trim();
     const db = getDB();
 
-    // Find booking belonging to this customer
+    // Find customer's booking
     const booking = await db.collection("bookings").findOne({
       _id: new ObjectId(bookingId),
       "customer.uid": req.user.uid
@@ -52,37 +50,82 @@ router.post("/submit", verifyFirebaseToken, async (req, res) => {
       });
     }
 
+    if (booking.status === "Rejected") {
+      return res.status(400).json({
+        message: "Payment is not allowed for a rejected booking."
+      });
+    }
+
     const paymentSummary = booking.paymentSummary;
 
     if (!paymentSummary) {
       return res.status(400).json({
-        message: "Payment information not found for this booking."
+        message: "Payment information not found."
       });
     }
 
-    if (paymentSummary.status === "Paid") {
+    const totalAmount = Number(paymentSummary.totalAmount);
+    const paidAmount = Number(paymentSummary.paidAmount || 0);
+    const dueAmount = totalAmount - paidAmount;
+
+    if (
+      !Number.isFinite(totalAmount) ||
+      totalAmount <= 0 ||
+      !Number.isFinite(paidAmount) ||
+      paidAmount < 0 ||
+      dueAmount <= 0
+    ) {
       return res.status(400).json({
-        message: "This booking is already fully paid."
+        message: "No valid payment due found."
       });
     }
 
-    if (paymentSummary.status === "Submitted") {
+    // Check pending payment
+    const pendingPayment = await db.collection("payments").findOne({
+      bookingId: booking._id,
+      status: "Submitted"
+    });
+
+    if (pendingPayment) {
       return res.status(400).json({
-        message: "A payment submission is already awaiting verification."
+        message: "A payment is already waiting for verification."
       });
     }
 
-    const amount = Number(
-      paymentSummary.requiredInitialAmount
-    );
+    // Determine payment amount
+    let amount;
+    let paymentType;
 
-    if (!Number.isFinite(amount) || amount <= 0) {
+    if (paidAmount === 0) {
+      // First payment: Full or Advance
+      paymentType = booking.paymentPlan;
+
+      if (paymentType === "full") {
+        amount = totalAmount;
+      } else if (paymentType === "advance") {
+        amount = Number(paymentSummary.requiredInitialAmount);
+      } else {
+        return res.status(400).json({
+          message: "Invalid payment plan."
+        });
+      }
+    } else {
+      // Remaining payment
+      paymentType = "remaining";
+      amount = dueAmount;
+    }
+
+    if (
+      !Number.isFinite(amount) ||
+      amount <= 0 ||
+      amount > dueAmount
+    ) {
       return res.status(400).json({
         message: "Invalid payment amount."
       });
     }
 
-    // Prevent duplicate transaction IDs
+    // Check duplicate transaction ID
     const existingPayment = await db.collection("payments").findOne({
       trxId: cleanTrxId
     });
@@ -97,7 +140,7 @@ router.post("/submit", verifyFirebaseToken, async (req, res) => {
       bookingId: booking._id,
       customerUid: req.user.uid,
       amount,
-      paymentType: booking.paymentPlan,
+      paymentType,
       trxId: cleanTrxId,
       senderLastTwoDigits,
       status: "Submitted",
@@ -107,7 +150,9 @@ router.post("/submit", verifyFirebaseToken, async (req, res) => {
     const result = await db.collection("payments").insertOne(paymentData);
 
     await db.collection("bookings").updateOne(
-      { _id: booking._id },
+      {
+        _id: booking._id
+      },
       {
         $set: {
           "paymentSummary.status": "Submitted",
@@ -118,7 +163,9 @@ router.post("/submit", verifyFirebaseToken, async (req, res) => {
 
     res.status(201).json({
       message: "Payment submitted successfully. Waiting for admin verification.",
-      paymentId: result.insertedId
+      paymentId: result.insertedId,
+      amount,
+      paymentType
     });
 
   } catch (error) {

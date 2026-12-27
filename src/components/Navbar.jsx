@@ -7,8 +7,8 @@ const Navbar = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
 
-  const { user, loading, logout } = useContext(AuthContext);
-  console.log("Profile Photo URL:", user?.photoURL);
+  const { user, dbUser, loading, logout } = useContext(AuthContext);
+
   const navigate = useNavigate();
 
   const navLinks = [
@@ -18,6 +18,26 @@ const Navbar = () => {
     { name: 'About Us', path: '/about' },
     { name: 'Contact', path: '/contact' },
   ];
+
+  // Get dashboard according to user role
+  const role = dbUser?.role?.toLowerCase();
+
+  const dashboard = {
+    customer: {
+      name: 'My Dashboard',
+      path: '/profile'
+    },
+    employee: {
+      name: 'Employee Dashboard',
+      path: '/employee'
+    },
+    admin: {
+      name: 'Admin Dashboard',
+      path: '/admin'
+    }
+  };
+
+  const userDashboard = dashboard[role];
 
   const handleLogout = async () => {
     try {
@@ -32,39 +52,57 @@ const Navbar = () => {
 
   const ProfileMenu = () => (
     <div className="relative">
+
       <button
         onClick={() => setIsProfileOpen(!isProfileOpen)}
         className="flex items-center gap-2 rounded-full hover:bg-gray-100 p-1 transition"
       >
-       <img
-  src={user.photoURL}
-  alt="Profile"
-  referrerPolicy="no-referrer"
-  className="w-10 h-10 rounded-full object-cover border-2 border-[#FF795B]"
-/>
+        <img
+          src={user?.photoURL || "https://placehold.co/100x100?text=User"}
+          alt="Profile"
+          referrerPolicy="no-referrer"
+          className="w-10 h-10 rounded-full object-cover border-2 border-[#FF795B]"
+        />
+
         <span className="text-sm font-semibold text-[#12304A]">
-          {user.displayName?.split(' ')[0] || 'Account'}
+          {user?.displayName?.split(' ')[0] || 'Account'}
         </span>
       </button>
 
       {isProfileOpen && (
         <div className="absolute right-0 top-14 w-60 bg-white rounded-xl shadow-lg border border-gray-100 p-4 z-50">
+
           <p className="font-semibold text-[#12304A]">
-            {user.displayName || 'User'}
+            {user?.displayName || 'User'}
           </p>
 
           <p className="text-xs text-gray-500 break-all mt-1">
-            {user.email}
+            {user?.email}
+          </p>
+
+          <p className="text-xs text-[#FF795B] font-semibold mt-2 capitalize">
+            {role || 'Account'}
           </p>
 
           <hr className="my-3" />
 
+          {userDashboard && (
+            <Link
+              to={userDashboard.path}
+              onClick={() => setIsProfileOpen(false)}
+              className="block text-sm font-medium text-[#12304A] hover:bg-gray-50 p-2 rounded-lg"
+            >
+              {userDashboard.name}
+            </Link>
+          )}
+
           <button
             onClick={handleLogout}
-            className="w-full text-left text-sm font-medium text-red-500 hover:bg-red-50 p-2 rounded-lg"
+            className="w-full text-left text-sm font-medium text-red-500 hover:bg-red-50 p-2 rounded-lg mt-1"
           >
             Logout
           </button>
+
         </div>
       )}
     </div>
@@ -80,7 +118,9 @@ const Navbar = () => {
           <Link to="/" className="flex items-center gap-2 group">
             <span className="text-xl font-bold text-[#12304A] tracking-tight">
               FaithWay
-              <span className="ml-2 text-[#FF795B]">Travel Agency</span>
+              <span className="ml-2 text-[#FF795B]">
+                Travel Agency
+              </span>
             </span>
           </Link>
 
@@ -110,7 +150,13 @@ const Navbar = () => {
 
             {!loading && (
               user ? (
-                <ProfileMenu />
+                dbUser ? (
+                  <ProfileMenu />
+                ) : (
+                  <span className="text-sm text-gray-500">
+                    Loading account...
+                  </span>
+                )
               ) : (
                 <Link
                   to="/login"
@@ -123,7 +169,7 @@ const Navbar = () => {
 
           </div>
 
-          {/* Mobile menu button */}
+          {/* Mobile Menu Button */}
           <button
             onClick={() => setIsOpen(!isOpen)}
             className="md:hidden p-2 rounded-lg text-[#12304A] hover:bg-gray-100 transition"
@@ -136,12 +182,23 @@ const Navbar = () => {
               viewBox="0 0 24 24"
             >
               {isOpen ? (
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M6 18L18 6M6 6l12 12"
+                />
               ) : (
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M4 6h16M4 12h16M4 18h16"
+                />
               )}
             </svg>
           </button>
+
         </div>
 
         {/* Mobile Nav */}
@@ -176,9 +233,15 @@ const Navbar = () => {
 
               {!loading && (
                 user ? (
-                  <div className="mt-3 px-3">
-                    <ProfileMenu />
-                  </div>
+                  dbUser ? (
+                    <div className="mt-3 px-3">
+                      <ProfileMenu />
+                    </div>
+                  ) : (
+                    <p className="text-sm text-gray-500 px-3 py-2">
+                      Loading account...
+                    </p>
+                  )
                 ) : (
                   <Link
                     to="/login"

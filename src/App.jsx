@@ -24,6 +24,8 @@ import AdminBookings from "./pages/AdminBookings";
 import AdminEmployees from "./pages/AdminEmployees";
 import AdminCustomers from "./pages/AdminCustomers";
 import PaymentInstructions from "./pages/PaymentInstructions";
+import AdminPayments from "./pages/AdminPayments";
+import CustomerProfile from "./pages/CustomerProfile";
 // Employee Dashboard
 import EmployeeDashboard from "./pages/Employee/EmployeeDashboard";
 
@@ -111,6 +113,15 @@ function App() {
                   </PrivateRoute>
                 }
               />
+              {/* Customer Profile Route */}
+<Route
+  path="/profile"
+  element={
+    <PrivateRoute allowedRoles={["customer"]}>
+      <CustomerProfile />
+    </PrivateRoute>
+  }
+/>
     <Route
   path="/employee/destinations"
   element={
@@ -165,6 +176,14 @@ function App() {
   element={
     <PrivateRoute allowedRoles={["customer"]}>
       <PaymentInstructions />
+    </PrivateRoute>
+  }
+/>
+<Route
+  path="/admin/payments"
+  element={
+    <PrivateRoute allowedRoles={["admin"]}>
+      <AdminPayments />
     </PrivateRoute>
   }
 />

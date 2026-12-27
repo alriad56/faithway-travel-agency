@@ -220,7 +220,12 @@ const AdminDashboard = () => {
           >
             Bookings
           </Link>
-
+          <Link
+  to="/admin/payments"
+  className="block p-3 rounded-lg hover:bg-[#FF795B] transition"
+>
+  Payments
+</Link>
           <Link
             to="/admin/customers"
             className="block p-3 rounded-lg hover:bg-[#FF795B] transition"
