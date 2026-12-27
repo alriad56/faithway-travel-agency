@@ -187,6 +187,23 @@ function App() {
     </PrivateRoute>
   }
 />
+<Route
+  path="/admin/payments"
+  element={
+    <PrivateRoute allowedRoles={["admin"]}>
+      <AdminPayments />
+    </PrivateRoute>
+  }
+/>
+
+<Route
+  path="/employee/payments"
+  element={
+    <PrivateRoute allowedRoles={["employee"]}>
+      <AdminPayments />
+    </PrivateRoute>
+  }
+/>
             </Routes>
           </main>
 
