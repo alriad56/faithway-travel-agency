@@ -57,7 +57,7 @@ router.post(
 router.post(
   "/destination-image",
   verifyFirebaseToken,
-  verifyRole(["admin"]),
+  verifyRole(["admin", "employee"]),
   upload.single("image"),
   async (req, res) => {
     try {
