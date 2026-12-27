@@ -8,12 +8,14 @@ const API_URL = "http://localhost:5000/api";
 const AdminBookings = () => {
   const { user } = useContext(AuthContext);
 
+  const isEmployee = window.location.pathname.startsWith("/employee");
+  const basePath = isEmployee ? "/employee" : "/admin";
+
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState(null);
   const [error, setError] = useState("");
 
-  // Fetch all bookings
   const fetchBookings = async () => {
     if (!user) return;
 
@@ -48,7 +50,6 @@ const AdminBookings = () => {
     fetchBookings();
   }, [user]);
 
-  // Update booking status
   const updateStatus = async (id, status) => {
     const action = status === "Confirmed" ? "confirm" : "reject";
 
@@ -82,7 +83,6 @@ const AdminBookings = () => {
       }
 
       alert(data.message);
-
       await fetchBookings();
 
     } catch (error) {
@@ -105,46 +105,52 @@ const AdminBookings = () => {
     return "bg-yellow-100 text-yellow-700";
   };
 
+  const menuItems = [
+    { name: "Dashboard", path: basePath },
+    { name: "Destinations", path: `${basePath}/destinations` },
+    { name: "Packages", path: `${basePath}/packages` },
+    { name: "Hotels", path: `${basePath}/hotels` },
+    { name: "Bookings", path: `${basePath}/bookings` },
+    { name: "Customers", path: `${basePath}/customers` }
+  ];
+
+  if (!isEmployee) {
+    menuItems.push({
+      name: "Employees",
+      path: "/admin/employees"
+    });
+  }
+
   return (
-    <div className="min-h-screen bg-gray-100 flex">
+    <div className="min-h-screen bg-gray-100 flex flex-col md:flex-row">
 
       {/* Sidebar */}
-      <aside className="w-64 bg-[#12304A] text-white p-6 shrink-0">
+      <aside className="w-full md:w-64 bg-[#12304A] text-white p-6 shrink-0">
 
-        <h2 className="text-2xl font-bold mb-10">
-          FaithWay Admin
+        <h2 className="text-2xl font-bold mb-8">
+          {isEmployee ? "FaithWay Employee" : "FaithWay Admin"}
         </h2>
 
-        <nav className="space-y-4">
-
-          <Link to="/admin" className="block p-3 rounded-lg hover:bg-[#FF795B] transition">
-            Dashboard
-          </Link>
-
-          <Link to="/admin/destinations" className="block p-3 rounded-lg hover:bg-[#FF795B] transition">
-            Destinations
-          </Link>
-
-          <Link to="/admin/packages" className="block p-3 rounded-lg hover:bg-[#FF795B] transition">
-            Packages
-          </Link>
-
-          <Link to="/admin/hotels" className="block p-3 rounded-lg hover:bg-[#FF795B] transition">
-            Hotels
-          </Link>
-
-          <Link to="/admin/bookings" className="block bg-[#FF795B] p-3 rounded-lg">
-            Bookings
-          </Link>
-
-          <p className="p-3">Customers</p>
-          <p className="p-3">Employees</p>
-
+        <nav className="space-y-3">
+          {menuItems.map((item) => (
+            <Link
+              key={item.path}
+              to={item.path}
+              className={`block p-3 rounded-lg transition ${
+                item.name === "Bookings"
+                  ? "bg-[#FF795B]"
+                  : "hover:bg-[#FF795B]"
+              }`}
+            >
+              {item.name}
+            </Link>
+          ))}
         </nav>
+
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 p-8 min-w-0">
+      <main className="flex-1 p-5 md:p-8 min-w-0">
 
         <h1 className="text-3xl font-bold text-[#12304A]">
           Booking Management
@@ -156,7 +162,8 @@ const AdminBookings = () => {
 
         <div className="mt-8 bg-white rounded-xl shadow p-6">
 
-          <div className="flex justify-between items-center mb-6">
+          <div className="flex justify-between items-center mb-6 gap-3 flex-wrap">
+
             <h2 className="text-xl font-bold text-[#12304A]">
               All Bookings ({bookings.length})
             </h2>
@@ -167,13 +174,17 @@ const AdminBookings = () => {
             >
               Refresh
             </button>
+
           </div>
 
           {loading ? (
-            <p className="text-center py-10">Loading bookings...</p>
+            <p className="text-center py-10">
+              Loading bookings...
+            </p>
           ) : error ? (
             <div className="text-center py-10">
               <p className="text-red-500 mb-4">{error}</p>
+
               <button
                 onClick={fetchBookings}
                 className="bg-[#12304A] text-white px-4 py-2 rounded-lg"
@@ -204,15 +215,20 @@ const AdminBookings = () => {
 
                 <tbody>
                   {bookings.map((booking) => (
-                    <tr key={booking._id} className="border-b hover:bg-gray-50">
+                    <tr
+                      key={booking._id}
+                      className="border-b hover:bg-gray-50"
+                    >
 
                       <td className="p-4">
                         <p className="font-semibold">
                           {booking.customer?.name}
                         </p>
+
                         <p className="text-sm text-gray-500">
                           {booking.customer?.email}
                         </p>
+
                         <p className="text-sm text-gray-500">
                           {booking.customer?.phone}
                         </p>
@@ -222,9 +238,11 @@ const AdminBookings = () => {
                         <p className="font-semibold">
                           {booking.packageName}
                         </p>
+
                         <p className="text-sm text-gray-500">
                           {booking.destinationName}
                         </p>
+
                         <p className="text-sm text-gray-500">
                           Hotel: {booking.hotelName || "Not selected"}
                         </p>
@@ -243,7 +261,9 @@ const AdminBookings = () => {
                       </td>
 
                       <td className="p-4">
-                        <span className={`px-3 py-1 rounded-full text-sm font-semibold ${getStatusStyle(booking.status)}`}>
+                        <span
+                          className={`px-3 py-1 rounded-full text-sm font-semibold ${getStatusStyle(booking.status)}`}
+                        >
                           {booking.status}
                         </span>
                       </td>
@@ -253,15 +273,21 @@ const AdminBookings = () => {
                           <div className="flex flex-col gap-2">
 
                             <button
-                              onClick={() => updateStatus(booking._id, "Confirmed")}
+                              onClick={() =>
+                                updateStatus(booking._id, "Confirmed")
+                              }
                               disabled={updatingId === booking._id}
                               className="bg-green-600 text-white px-3 py-2 rounded-lg text-sm hover:bg-green-700 disabled:opacity-50"
                             >
-                              {updatingId === booking._id ? "Updating..." : "Confirm"}
+                              {updatingId === booking._id
+                                ? "Updating..."
+                                : "Confirm"}
                             </button>
 
                             <button
-                              onClick={() => updateStatus(booking._id, "Rejected")}
+                              onClick={() =>
+                                updateStatus(booking._id, "Rejected")
+                              }
                               disabled={updatingId === booking._id}
                               className="bg-red-600 text-white px-3 py-2 rounded-lg text-sm hover:bg-red-700 disabled:opacity-50"
                             >
@@ -281,6 +307,7 @@ const AdminBookings = () => {
                 </tbody>
 
               </table>
+
             </div>
           )}
 

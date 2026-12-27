@@ -1,11 +1,15 @@
 
 import { useState, useEffect, useContext } from "react";
+import { Link } from "react-router-dom";
 import { AuthContext } from "../context/AuthContext";
 
 const API_URL = "http://localhost:5000/api";
 
 const AdminPackages = () => {
   const { user } = useContext(AuthContext);
+
+  const isEmployee = window.location.pathname.startsWith("/employee");
+  const basePath = isEmployee ? "/employee" : "/admin";
 
   const [destinations, setDestinations] = useState([]);
   const [packages, setPackages] = useState([]);
@@ -45,6 +49,7 @@ const AdminPackages = () => {
 
       const data = await response.json();
       setDestinations(data);
+
     } catch (error) {
       console.log(error);
       setMessage("Failed to load destinations");
@@ -53,7 +58,7 @@ const AdminPackages = () => {
     }
   };
 
-  // Load all packages for admin
+  // Load all packages
   const fetchPackages = async () => {
     if (!user) return;
 
@@ -74,6 +79,7 @@ const AdminPackages = () => {
 
       const data = await response.json();
       setPackages(data);
+
     } catch (error) {
       console.log(error);
       setMessage("Failed to load packages");
@@ -115,6 +121,7 @@ const AdminPackages = () => {
 
         const data = await response.json();
         setHotels(data);
+
       } catch (error) {
         console.log(error);
         setHotels([]);
@@ -245,7 +252,6 @@ const AdminPackages = () => {
           .filter((item) => item.details !== "")
       };
 
-      // Add image URL only when a new image is uploaded
       if (imageUrl) {
         packageData.image = imageUrl;
       }
@@ -308,10 +314,8 @@ const AdminPackages = () => {
         : ""
     });
 
-    // Show existing package image
     setSelectedImage(null);
     setImagePreview(pkg.image || "");
-
     setMessage("");
 
     window.scrollTo({
@@ -393,307 +397,362 @@ const AdminPackages = () => {
   }
 
   return (
-    <div className="max-w-6xl mx-auto p-5">
+    <div className="min-h-screen bg-gray-100 flex">
 
-      <h1 className="text-3xl font-bold mb-6">
-        Package Management
-      </h1>
+      {/* Sidebar */}
+      <aside className="w-64 bg-[#12304A] text-white p-6 shrink-0">
 
-      {/* Add / Edit Form */}
-      <div className="bg-white shadow rounded-xl p-6 mb-10">
-
-        <h2 className="text-xl font-semibold mb-5">
-          {editingId ? "Edit Package" : "Add New Package"}
+        <h2 className="text-2xl font-bold mb-10">
+          {isEmployee ? "FaithWay Employee" : "FaithWay Admin"}
         </h2>
 
-        {message && (
-          <p className="mb-4 text-blue-600">
-            {message}
-          </p>
-        )}
+        <nav className="space-y-4">
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+          <Link
+            to={basePath}
+            className="block p-3 rounded-lg hover:bg-[#FF795B] transition"
+          >
+            Dashboard
+          </Link>
 
-          {/* Package Image */}
-          <div>
-            <label className="block font-medium mb-2">
-              Package Image
-            </label>
+          <Link
+            to={`${basePath}/destinations`}
+            className="block p-3 rounded-lg hover:bg-[#FF795B] transition"
+          >
+            Destinations
+          </Link>
+
+          <Link
+            to={`${basePath}/packages`}
+            className="block bg-[#FF795B] p-3 rounded-lg"
+          >
+            Packages
+          </Link>
+
+          <Link
+            to={`${basePath}/hotels`}
+            className="block p-3 rounded-lg hover:bg-[#FF795B] transition"
+          >
+            Hotels
+          </Link>
+
+          <Link
+            to={`${basePath}/bookings`}
+            className="block p-3 rounded-lg hover:bg-[#FF795B] transition"
+          >
+            Bookings
+          </Link>
+
+          {!isEmployee && (
+            <Link
+              to="/admin/employees"
+              className="block p-3 rounded-lg hover:bg-[#FF795B] transition"
+            >
+              Employees
+            </Link>
+          )}
+
+        </nav>
+
+      </aside>
+
+      {/* Main Content */}
+      <main className="flex-1 min-w-0 p-8">
+
+        <h1 className="text-3xl font-bold mb-6 text-[#12304A]">
+          Package Management
+        </h1>
+
+        {/* Add / Edit Form */}
+        <div className="bg-white shadow rounded-xl p-6 mb-10">
+
+          <h2 className="text-xl font-semibold mb-5">
+            {editingId ? "Edit Package" : "Add New Package"}
+          </h2>
+
+          {message && (
+            <p className="mb-4 text-blue-600">
+              {message}
+            </p>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+
+            {/* Package Image */}
+            <div>
+              <label className="block font-medium mb-2">
+                Package Image
+              </label>
+
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleImageChange}
+                className="w-full border p-3 rounded"
+              />
+
+              {imagePreview && (
+                <img
+                  src={imagePreview}
+                  alt="Package Preview"
+                  className="mt-3 w-48 h-32 object-cover rounded-lg"
+                />
+              )}
+            </div>
 
             <input
-              type="file"
-              accept="image/*"
-              onChange={handleImageChange}
-              className="w-full border p-3 rounded"
-            />
-
-            {imagePreview && (
-              <img
-                src={imagePreview}
-                alt="Package Preview"
-                className="mt-3 w-48 h-32 object-cover rounded-lg"
-              />
-            )}
-          </div>
-
-          {/* Package Name */}
-          <input
-            type="text"
-            name="name"
-            placeholder="Package Name"
-            value={formData.name}
-            onChange={handleChange}
-            required
-            className="w-full border p-3 rounded"
-          />
-
-          {/* Destination Selection */}
-          <div>
-            <label className="block font-medium mb-2">
-              Select Destination
-            </label>
-
-            <select
-              name="destinationId"
-              value={formData.destinationId}
+              type="text"
+              name="name"
+              placeholder="Package Name"
+              value={formData.name}
               onChange={handleChange}
               required
               className="w-full border p-3 rounded"
-            >
-              <option value="">Select Destination</option>
+            />
 
-              {destinations.map((destination) => (
-                <option
-                  key={destination.id}
-                  value={destination.id}
-                >
-                  {destination.name}
+            {/* Destination Selection */}
+            <div>
+              <label className="block font-medium mb-2">
+                Select Destination
+              </label>
+
+              <select
+                name="destinationId"
+                value={formData.destinationId}
+                onChange={handleChange}
+                required
+                className="w-full border p-3 rounded"
+              >
+                <option value="">Select Destination</option>
+
+                {destinations.map((destination) => (
+                  <option
+                    key={destination.id}
+                    value={destination.id}
+                  >
+                    {destination.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Hotel Selection */}
+            <div>
+              <label className="block font-medium mb-2">
+                Select Hotel (Optional)
+              </label>
+
+              <select
+                name="hotelId"
+                value={formData.hotelId}
+                onChange={handleChange}
+                disabled={!formData.destinationId || hotelLoading}
+                className="w-full border p-3 rounded disabled:bg-gray-100"
+              >
+                <option value="">
+                  {hotelLoading
+                    ? "Loading hotels..."
+                    : !formData.destinationId
+                    ? "Select destination first"
+                    : hotels.length === 0
+                    ? "No hotels available"
+                    : "No hotel selected"}
                 </option>
-              ))}
-            </select>
-          </div>
 
-          {/* Hotel Selection */}
-          <div>
-            <label className="block font-medium mb-2">
-              Select Hotel (Optional)
-            </label>
+                {hotels.map((hotel) => (
+                  <option key={hotel.id} value={hotel.id}>
+                    {hotel.name} - {hotel.location}
+                  </option>
+                ))}
+              </select>
 
-            <select
-              name="hotelId"
-              value={formData.hotelId}
+              <p className="text-sm text-gray-500 mt-2">
+                Select a hotel associated with this destination.
+              </p>
+            </div>
+
+            <input
+              type="number"
+              name="price"
+              placeholder="Price"
+              value={formData.price}
               onChange={handleChange}
-              disabled={!formData.destinationId || hotelLoading}
-              className="w-full border p-3 rounded disabled:bg-gray-100"
-            >
-              <option value="">
-                {hotelLoading
-                  ? "Loading hotels..."
-                  : !formData.destinationId
-                  ? "Select destination first"
-                  : hotels.length === 0
-                  ? "No hotels available"
-                  : "No hotel selected"}
-              </option>
+              min="1"
+              required
+              className="w-full border p-3 rounded"
+            />
 
-              {hotels.map((hotel) => (
-                <option key={hotel.id} value={hotel.id}>
-                  {hotel.name} - {hotel.location}
-                </option>
-              ))}
-            </select>
+            <input
+              type="text"
+              name="duration"
+              placeholder="Duration (Example: 3 Days 2 Nights)"
+              value={formData.duration}
+              onChange={handleChange}
+              required
+              className="w-full border p-3 rounded"
+            />
 
-            <p className="text-sm text-gray-500 mt-2">
-              Select a hotel associated with this destination.
-            </p>
-          </div>
+            <input
+              type="number"
+              name="maxTravelers"
+              placeholder="Maximum Travelers"
+              value={formData.maxTravelers}
+              onChange={handleChange}
+              min="1"
+              className="w-full border p-3 rounded"
+            />
 
-          {/* Price */}
-          <input
-            type="number"
-            name="price"
-            placeholder="Price"
-            value={formData.price}
-            onChange={handleChange}
-            min="1"
-            required
-            className="w-full border p-3 rounded"
-          />
+            <textarea
+              name="description"
+              placeholder="Package Description"
+              value={formData.description}
+              onChange={handleChange}
+              required
+              rows="4"
+              className="w-full border p-3 rounded"
+            />
 
-          {/* Duration */}
-          <input
-            type="text"
-            name="duration"
-            placeholder="Duration (Example: 3 Days 2 Nights)"
-            value={formData.duration}
-            onChange={handleChange}
-            required
-            className="w-full border p-3 rounded"
-          />
+            <textarea
+              name="facilities"
+              placeholder="Facilities (Separate with commas)"
+              value={formData.facilities}
+              onChange={handleChange}
+              rows="3"
+              className="w-full border p-3 rounded"
+            />
 
-          {/* Maximum Travelers */}
-          <input
-            type="number"
-            name="maxTravelers"
-            placeholder="Maximum Travelers"
-            value={formData.maxTravelers}
-            onChange={handleChange}
-            min="1"
-            className="w-full border p-3 rounded"
-          />
+            <textarea
+              name="itinerary"
+              placeholder="Itinerary (Write each day's plan on a new line)"
+              value={formData.itinerary}
+              onChange={handleChange}
+              rows="5"
+              className="w-full border p-3 rounded"
+            />
 
-          {/* Description */}
-          <textarea
-            name="description"
-            placeholder="Package Description"
-            value={formData.description}
-            onChange={handleChange}
-            required
-            rows="4"
-            className="w-full border p-3 rounded"
-          />
+            <div className="flex gap-3">
 
-          {/* Facilities */}
-          <textarea
-            name="facilities"
-            placeholder="Facilities (Separate with commas)"
-            value={formData.facilities}
-            onChange={handleChange}
-            rows="3"
-            className="w-full border p-3 rounded"
-          />
-
-          {/* Itinerary */}
-          <textarea
-            name="itinerary"
-            placeholder="Itinerary (Write each day's plan on a new line)"
-            value={formData.itinerary}
-            onChange={handleChange}
-            rows="5"
-            className="w-full border p-3 rounded"
-          />
-
-          <div className="flex gap-3">
-
-            <button
-              type="submit"
-              disabled={saving}
-              className="bg-blue-600 text-white px-6 py-3 rounded hover:bg-blue-700 disabled:opacity-50"
-            >
-              {saving
-                ? "Saving..."
-                : editingId
-                ? "Update Package"
-                : "Add Package"}
-            </button>
-
-            {editingId && (
               <button
-                type="button"
-                onClick={resetForm}
-                className="bg-gray-500 text-white px-6 py-3 rounded hover:bg-gray-600"
+                type="submit"
+                disabled={saving}
+                className="bg-[#12304A] text-white px-6 py-3 rounded hover:bg-[#1c4669] disabled:opacity-50"
               >
-                Cancel Edit
+                {saving
+                  ? "Saving..."
+                  : editingId
+                  ? "Update Package"
+                  : "Add Package"}
               </button>
-            )}
 
-          </div>
+              {editingId && (
+                <button
+                  type="button"
+                  onClick={resetForm}
+                  className="bg-gray-500 text-white px-6 py-3 rounded hover:bg-gray-600"
+                >
+                  Cancel Edit
+                </button>
+              )}
 
-        </form>
-      </div>
+            </div>
 
-      {/* Package List */}
-      <div>
+          </form>
+        </div>
 
-        <h2 className="text-2xl font-bold mb-5">
-          All Packages
-        </h2>
+        {/* Package List */}
+        <div>
 
-        {packagesLoading ? (
-          <p>Loading packages...</p>
-        ) : packages.length === 0 ? (
-          <p>No packages found.</p>
-        ) : (
+          <h2 className="text-2xl font-bold mb-5">
+            All Packages
+          </h2>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          {packagesLoading ? (
+            <p>Loading packages...</p>
+          ) : packages.length === 0 ? (
+            <p>No packages found.</p>
+          ) : (
 
-            {packages.map((pkg) => (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
 
-              <div
-                key={pkg.id}
-                className="border rounded-xl p-5 shadow-sm"
-              >
+              {packages.map((pkg) => (
 
-                <div className="flex justify-between items-start gap-3">
+                <div
+                  key={pkg.id}
+                  className="border rounded-xl p-5 shadow-sm bg-white"
+                >
 
-                  <h3 className="text-lg font-bold">
-                    {pkg.name}
-                  </h3>
+                  <div className="flex justify-between items-start gap-3">
 
-                  <span
-                    className={
-                      pkg.status === "Active"
-                        ? "text-green-600 font-semibold"
-                        : "text-red-600 font-semibold"
-                    }
-                  >
-                    {pkg.status}
-                  </span>
+                    <h3 className="text-lg font-bold text-[#12304A]">
+                      {pkg.name}
+                    </h3>
+
+                    <span
+                      className={
+                        pkg.status === "Active"
+                          ? "text-green-600 font-semibold"
+                          : "text-red-600 font-semibold"
+                      }
+                    >
+                      {pkg.status}
+                    </span>
+
+                  </div>
+
+                  <p className="mt-2">
+                    Destination: {pkg.destinationName}
+                  </p>
+
+                  <p>
+                    Hotel: {pkg.hotelName || "No hotel selected"}
+                  </p>
+
+                  <p>
+                    Duration: {pkg.duration}
+                  </p>
+
+                  <p>
+                    Price: ৳{pkg.price}
+                  </p>
+
+                  <div className="flex gap-3 mt-5 flex-wrap">
+
+                    <button
+                      onClick={() => handleEdit(pkg)}
+                      className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
+                    >
+                      Edit
+                    </button>
+
+                    {pkg.status === "Active" ? (
+                      <button
+                        onClick={() => handleDeactivate(pkg.id)}
+                        className="bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700"
+                      >
+                        Deactivate
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => handleActivate(pkg.id)}
+                        className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700"
+                      >
+                        Activate
+                      </button>
+                    )}
+
+                  </div>
 
                 </div>
 
-                <p className="mt-2">
-                  Destination: {pkg.destinationName}
-                </p>
+              ))}
 
-                <p>
-                  Hotel: {pkg.hotelName || "No hotel selected"}
-                </p>
+            </div>
 
-                <p>
-                  Duration: {pkg.duration}
-                </p>
+          )}
 
-                <p>
-                  Price: ৳{pkg.price}
-                </p>
+        </div>
 
-                <div className="flex gap-3 mt-5">
-
-                  <button
-                    onClick={() => handleEdit(pkg)}
-                    className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
-                  >
-                    Edit
-                  </button>
-
-                  {pkg.status === "Active" ? (
-                    <button
-                      onClick={() => handleDeactivate(pkg.id)}
-                      className="bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700"
-                    >
-                      Deactivate
-                    </button>
-                  ) : (
-                    <button
-                      onClick={() => handleActivate(pkg.id)}
-                      className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700"
-                    >
-                      Activate
-                    </button>
-                  )}
-
-                </div>
-
-              </div>
-
-            ))}
-
-          </div>
-
-        )}
-
-      </div>
+      </main>
 
     </div>
   );

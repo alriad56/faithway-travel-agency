@@ -8,7 +8,6 @@ const router = express.Router();
 
 // Validate selected hotel
 const getSelectedHotel = async (db, hotelId, destinationId) => {
-  // Hotel selection is optional
   if (hotelId === undefined || hotelId === null || hotelId === "") {
     return {
       hotelId: null,
@@ -89,11 +88,11 @@ router.get("/", async (req, res) => {
 });
 
 
-// Get all packages (Admin only)
+// Get all packages (Admin and Employee)
 router.get(
   "/admin/all",
   verifyFirebaseToken,
-  verifyRole(["admin"]),
+  verifyRole(["admin", "employee"]),
   async (req, res) => {
     try {
       const packages = await getDB()
@@ -163,11 +162,11 @@ router.get("/:id", async (req, res) => {
 });
 
 
-// Add new package (Admin only)
+// Add new package (Admin and Employee)
 router.post(
   "/",
   verifyFirebaseToken,
-  verifyRole(["admin"]),
+  verifyRole(["admin", "employee"]),
   async (req, res) => {
     try {
       const db = getDB();
@@ -212,7 +211,6 @@ router.post(
         });
       }
 
-      // Check destination
       const destination = await db.collection("destinations").findOne({
         id: numericDestinationId
       });
@@ -223,7 +221,6 @@ router.post(
         });
       }
 
-      // Check selected hotel
       let selectedHotel;
 
       try {
@@ -238,7 +235,6 @@ router.post(
         });
       }
 
-      // Generate package ID
       const lastPackage = await db.collection("packages").findOne(
         {},
         { sort: { id: -1 } }
@@ -288,11 +284,11 @@ router.post(
 );
 
 
-// Update package (Admin only)
+// Update package (Admin and Employee)
 router.put(
   "/:id",
   verifyFirebaseToken,
-  verifyRole(["admin"]),
+  verifyRole(["admin", "employee"]),
   async (req, res) => {
     try {
       const db = getDB();
@@ -353,7 +349,6 @@ router.put(
         });
       }
 
-      // Check selected hotel
       let selectedHotel;
 
       try {
@@ -419,11 +414,11 @@ router.put(
 );
 
 
-// Soft delete package (Admin only)
+// Soft delete package (Admin and Employee)
 router.delete(
   "/:id",
   verifyFirebaseToken,
-  verifyRole(["admin"]),
+  verifyRole(["admin", "employee"]),
   async (req, res) => {
     try {
       const db = getDB();
@@ -466,11 +461,11 @@ router.delete(
 );
 
 
-// Activate package (Admin only)
+// Activate package (Admin and Employee)
 router.patch(
   "/:id/activate",
   verifyFirebaseToken,
-  verifyRole(["admin"]),
+  verifyRole(["admin", "employee"]),
   async (req, res) => {
     try {
       const db = getDB();

@@ -1,11 +1,15 @@
 
 import { useState, useEffect, useContext } from "react";
+import { Link } from "react-router-dom";
 import { AuthContext } from "../context/AuthContext";
 
 const API_URL = "http://localhost:5000/api";
 
 const AdminDestinations = () => {
   const { user } = useContext(AuthContext);
+
+  const isEmployee = window.location.pathname.startsWith("/employee");
+  const basePath = isEmployee ? "/employee" : "/admin";
 
   const [destinations, setDestinations] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -25,7 +29,7 @@ const AdminDestinations = () => {
     description: ""
   });
 
-  // Load all destinations for admin
+  // Load all destinations
   const fetchDestinations = async () => {
     if (!user) return;
 
@@ -168,7 +172,6 @@ const AdminDestinations = () => {
         description: formData.description
       };
 
-      // Add image URL if a new image was uploaded
       if (imageUrl) {
         destinationData.image = imageUrl;
       }
@@ -316,226 +319,286 @@ const AdminDestinations = () => {
   }
 
   return (
-    <div className="max-w-6xl mx-auto p-5">
+    <div className="min-h-screen bg-gray-100 flex">
 
-      <h1 className="text-3xl font-bold mb-6 text-[#12304A]">
-        Destination Management
-      </h1>
+      {/* Sidebar */}
+      <aside className="w-64 bg-[#12304A] text-white p-6 shrink-0">
 
-      {/* Add / Edit Form */}
-      <div className="bg-white shadow rounded-xl p-6 mb-10">
-
-        <h2 className="text-xl font-semibold mb-5">
-          {editingId ? "Edit Destination" : "Add New Destination"}
+        <h2 className="text-2xl font-bold mb-10">
+          {isEmployee ? "FaithWay Employee" : "FaithWay Admin"}
         </h2>
 
-        {message && (
-          <p className="mb-4 text-blue-600">
-            {message}
-          </p>
-        )}
+        <nav className="space-y-4">
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+          <Link
+            to={basePath}
+            className="block p-3 rounded-lg hover:bg-[#FF795B] transition"
+          >
+            Dashboard
+          </Link>
 
-          {/* Destination Image */}
-          <div>
-            <label className="block font-medium mb-2">
-              Destination Image
-            </label>
+          <Link
+            to={`${basePath}/destinations`}
+            className="block bg-[#FF795B] p-3 rounded-lg"
+          >
+            Destinations
+          </Link>
+
+          <Link
+            to={`${basePath}/packages`}
+            className="block p-3 rounded-lg hover:bg-[#FF795B] transition"
+          >
+            Packages
+          </Link>
+
+          <Link
+            to={`${basePath}/hotels`}
+            className="block p-3 rounded-lg hover:bg-[#FF795B] transition"
+          >
+            Hotels
+          </Link>
+
+          <Link
+            to={`${basePath}/bookings`}
+            className="block p-3 rounded-lg hover:bg-[#FF795B] transition"
+          >
+            Bookings
+          </Link>
+
+          {!isEmployee && (
+            <Link
+              to="/admin/employees"
+              className="block p-3 rounded-lg hover:bg-[#FF795B] transition"
+            >
+              Employees
+            </Link>
+          )}
+
+        </nav>
+
+      </aside>
+
+      {/* Main Content */}
+      <main className="flex-1 min-w-0 p-8">
+
+        <h1 className="text-3xl font-bold mb-6 text-[#12304A]">
+          Destination Management
+        </h1>
+
+        {/* Add / Edit Form */}
+        <div className="bg-white shadow rounded-xl p-6 mb-10">
+
+          <h2 className="text-xl font-semibold mb-5">
+            {editingId ? "Edit Destination" : "Add New Destination"}
+          </h2>
+
+          {message && (
+            <p className="mb-4 text-blue-600">
+              {message}
+            </p>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+
+            <div>
+              <label className="block font-medium mb-2">
+                Destination Image
+              </label>
+
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleImageChange}
+                className="w-full border p-3 rounded"
+              />
+
+              {imagePreview && (
+                <img
+                  src={imagePreview}
+                  alt="Destination Preview"
+                  className="mt-3 w-48 h-32 object-cover rounded-lg"
+                />
+              )}
+            </div>
 
             <input
-              type="file"
-              accept="image/*"
-              onChange={handleImageChange}
+              type="text"
+              name="name"
+              placeholder="Destination Name"
+              value={formData.name}
+              onChange={handleChange}
+              required
               className="w-full border p-3 rounded"
             />
 
-            {imagePreview && (
-              <img
-                src={imagePreview}
-                alt="Destination Preview"
-                className="mt-3 w-48 h-32 object-cover rounded-lg"
-              />
-            )}
-          </div>
+            <input
+              type="text"
+              name="country"
+              placeholder="Country"
+              value={formData.country}
+              onChange={handleChange}
+              required
+              className="w-full border p-3 rounded"
+            />
 
-          <input
-            type="text"
-            name="name"
-            placeholder="Destination Name"
-            value={formData.name}
-            onChange={handleChange}
-            required
-            className="w-full border p-3 rounded"
-          />
-
-          <input
-            type="text"
-            name="country"
-            placeholder="Country"
-            value={formData.country}
-            onChange={handleChange}
-            required
-            className="w-full border p-3 rounded"
-          />
-
-          <select
-            name="category"
-            value={formData.category}
-            onChange={handleChange}
-            required
-            className="w-full border p-3 rounded"
-          >
-            <option value="">Select Category</option>
-            <option value="Beach">Beach</option>
-            <option value="Mountain">Mountain</option>
-            <option value="Historical">Historical</option>
-          </select>
-
-          <input
-            type="text"
-            name="shortDesc"
-            placeholder="Short Description"
-            value={formData.shortDesc}
-            onChange={handleChange}
-            required
-            className="w-full border p-3 rounded"
-          />
-
-          <textarea
-            name="description"
-            placeholder="Destination Description"
-            value={formData.description}
-            onChange={handleChange}
-            required
-            rows="5"
-            className="w-full border p-3 rounded"
-          />
-
-          <div className="flex gap-3">
-
-            <button
-              type="submit"
-              disabled={saving}
-              className="bg-[#12304A] text-white px-6 py-3 rounded hover:bg-[#1c4669] disabled:opacity-50"
+            <select
+              name="category"
+              value={formData.category}
+              onChange={handleChange}
+              required
+              className="w-full border p-3 rounded"
             >
-              {saving
-                ? "Saving..."
-                : editingId
-                ? "Update Destination"
-                : "Add Destination"}
-            </button>
+              <option value="">Select Category</option>
+              <option value="Beach">Beach</option>
+              <option value="Mountain">Mountain</option>
+              <option value="Historical">Historical</option>
+            </select>
 
-            {editingId && (
+            <input
+              type="text"
+              name="shortDesc"
+              placeholder="Short Description"
+              value={formData.shortDesc}
+              onChange={handleChange}
+              required
+              className="w-full border p-3 rounded"
+            />
+
+            <textarea
+              name="description"
+              placeholder="Destination Description"
+              value={formData.description}
+              onChange={handleChange}
+              required
+              rows="5"
+              className="w-full border p-3 rounded"
+            />
+
+            <div className="flex gap-3">
+
               <button
-                type="button"
-                onClick={resetForm}
-                className="bg-gray-500 text-white px-6 py-3 rounded hover:bg-gray-600"
+                type="submit"
+                disabled={saving}
+                className="bg-[#12304A] text-white px-6 py-3 rounded hover:bg-[#1c4669] disabled:opacity-50"
               >
-                Cancel Edit
+                {saving
+                  ? "Saving..."
+                  : editingId
+                  ? "Update Destination"
+                  : "Add Destination"}
               </button>
-            )}
 
-          </div>
+              {editingId && (
+                <button
+                  type="button"
+                  onClick={resetForm}
+                  className="bg-gray-500 text-white px-6 py-3 rounded hover:bg-gray-600"
+                >
+                  Cancel Edit
+                </button>
+              )}
 
-        </form>
-      </div>
+            </div>
 
-      {/* Destination List */}
-      <div>
+          </form>
+        </div>
 
-        <h2 className="text-2xl font-bold mb-5">
-          All Destinations
-        </h2>
+        {/* Destination List */}
+        <div>
 
-        {destinations.length === 0 ? (
-          <p>No destinations found.</p>
-        ) : (
+          <h2 className="text-2xl font-bold mb-5">
+            All Destinations
+          </h2>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          {destinations.length === 0 ? (
+            <p>No destinations found.</p>
+          ) : (
 
-            {destinations.map((destination) => (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
 
-              <div
-                key={destination.id}
-                className="border rounded-xl p-5 shadow-sm bg-white"
-              >
+              {destinations.map((destination) => (
 
-                {destination.image && (
-                  <img
-                    src={destination.image}
-                    alt={destination.name}
-                    className="w-full h-48 object-cover rounded-lg mb-4"
-                  />
-                )}
+                <div
+                  key={destination.id}
+                  className="border rounded-xl p-5 shadow-sm bg-white"
+                >
 
-                <div className="flex justify-between items-start gap-3">
-
-                  <h3 className="text-lg font-bold text-[#12304A]">
-                    {destination.name}
-                  </h3>
-
-                  <span
-                    className={
-                      destination.status === "Inactive"
-                        ? "text-red-600 font-semibold"
-                        : "text-green-600 font-semibold"
-                    }
-                  >
-                    {destination.status || "Active"}
-                  </span>
-
-                </div>
-
-                <p className="mt-2">
-                  Country: {destination.country}
-                </p>
-
-                <p>
-                  Category: {destination.category}
-                </p>
-
-                <p className="text-gray-600 mt-2">
-                  {destination.shortDesc}
-                </p>
-
-                <div className="flex gap-3 mt-5 flex-wrap">
-
-                  <button
-                    onClick={() => handleEdit(destination)}
-                    className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
-                  >
-                    Edit
-                  </button>
-
-                  {(destination.status || "Active") === "Active" ? (
-                    <button
-                      onClick={() => handleDeactivate(destination.id)}
-                      className="bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700"
-                    >
-                      Deactivate
-                    </button>
-                  ) : (
-                    <button
-                      onClick={() => handleActivate(destination.id)}
-                      className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700"
-                    >
-                      Activate
-                    </button>
+                  {destination.image && (
+                    <img
+                      src={destination.image}
+                      alt={destination.name}
+                      className="w-full h-48 object-cover rounded-lg mb-4"
+                    />
                   )}
 
+                  <div className="flex justify-between items-start gap-3">
+
+                    <h3 className="text-lg font-bold text-[#12304A]">
+                      {destination.name}
+                    </h3>
+
+                    <span
+                      className={
+                        destination.status === "Inactive"
+                          ? "text-red-600 font-semibold"
+                          : "text-green-600 font-semibold"
+                      }
+                    >
+                      {destination.status || "Active"}
+                    </span>
+
+                  </div>
+
+                  <p className="mt-2">
+                    Country: {destination.country}
+                  </p>
+
+                  <p>
+                    Category: {destination.category}
+                  </p>
+
+                  <p className="text-gray-600 mt-2">
+                    {destination.shortDesc}
+                  </p>
+
+                  <div className="flex gap-3 mt-5 flex-wrap">
+
+                    <button
+                      onClick={() => handleEdit(destination)}
+                      className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
+                    >
+                      Edit
+                    </button>
+
+                    {(destination.status || "Active") === "Active" ? (
+                      <button
+                        onClick={() => handleDeactivate(destination.id)}
+                        className="bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700"
+                      >
+                        Deactivate
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => handleActivate(destination.id)}
+                        className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700"
+                      >
+                        Activate
+                      </button>
+                    )}
+
+                  </div>
+
                 </div>
 
-              </div>
+              ))}
 
-            ))}
+            </div>
 
-          </div>
+          )}
 
-        )}
+        </div>
 
-      </div>
-
+      </main>
     </div>
   );
 };

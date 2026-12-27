@@ -1,6 +1,6 @@
 
 import { useEffect, useState, useContext } from "react";
-import { useSearchParams, Link } from "react-router-dom";
+import { useSearchParams, Link, useNavigate } from "react-router-dom";
 import { AuthContext } from "../context/AuthContext";
 
 const API_URL = "http://localhost:5000/api";
@@ -8,6 +8,7 @@ const API_URL = "http://localhost:5000/api";
 const Booking = () => {
   const { user } = useContext(AuthContext);
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
 
   const packageId = searchParams.get("package");
 
@@ -16,6 +17,7 @@ const Booking = () => {
 
   const [loading, setLoading] = useState(true);
   const [hotelLoading, setHotelLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   const [message, setMessage] = useState("");
 
@@ -25,7 +27,8 @@ const Booking = () => {
     phone: "",
     travelDate: "",
     travelers: "1",
-    hotelId: ""
+    hotelId: "",
+    paymentPlan: "advance"
   });
 
   // Load package details
@@ -116,6 +119,14 @@ const Booking = () => {
     ? pkg.price * Number(formData.travelers)
     : 0;
 
+  // Calculate initial payment
+  const initialPayment =
+    formData.paymentPlan === "full"
+      ? totalPrice
+      : Math.ceil(totalPrice * 0.20);
+
+  const remainingPayment = totalPrice - initialPayment;
+
   // Submit booking
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -132,6 +143,8 @@ const Booking = () => {
     }
 
     try {
+      setSubmitting(true);
+
       const token = await user.getIdToken();
 
       const selectedHotel = hotels.find(
@@ -140,25 +153,18 @@ const Booking = () => {
 
       const bookingData = {
         packageId: pkg.id,
-        packageName: pkg.name,
-        destinationId: pkg.destinationId,
-        destinationName: pkg.destinationName,
 
         hotelId: selectedHotel ? selectedHotel.id : null,
-        hotelName: selectedHotel ? selectedHotel.name : "",
 
         customer: {
-          uid: user.uid,
           name: formData.name,
-          email: formData.email,
           phone: formData.phone
         },
 
         travelDate: formData.travelDate,
         travelers: Number(formData.travelers),
 
-        packagePrice: pkg.price,
-        totalAmount: totalPrice
+        paymentPlan: formData.paymentPlan
       };
 
       const response = await fetch(`${API_URL}/bookings`, {
@@ -176,11 +182,15 @@ const Booking = () => {
         throw new Error(data.message || "Booking failed");
       }
 
-      setMessage("Booking submitted successfully!");
+      // Redirect to Payment Instructions Page
+      navigate(`/payment-instructions/${data.bookingId}`);
 
     } catch (error) {
       console.log(error);
       setMessage(error.message);
+
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -414,12 +424,93 @@ const Booking = () => {
               </p>
             </div>
 
+            {/* Payment Plan */}
+            <div>
+              <label className="block font-medium mb-3">
+                Select Payment Plan
+              </label>
+
+              <div className="space-y-3">
+
+                <label className="flex items-center gap-3 border p-4 rounded-lg cursor-pointer">
+                  <input
+                    type="radio"
+                    name="paymentPlan"
+                    value="advance"
+                    checked={formData.paymentPlan === "advance"}
+                    onChange={handleChange}
+                  />
+
+                  <div>
+                    <p className="font-semibold">
+                      20% Advance Payment
+                    </p>
+
+                    <p className="text-sm text-gray-500">
+                      Pay ৳{initialPayment.toLocaleString("en-BD")} now
+                      and ৳{remainingPayment.toLocaleString("en-BD")} later.
+                    </p>
+                  </div>
+                </label>
+
+                <label className="flex items-center gap-3 border p-4 rounded-lg cursor-pointer">
+                  <input
+                    type="radio"
+                    name="paymentPlan"
+                    value="full"
+                    checked={formData.paymentPlan === "full"}
+                    onChange={handleChange}
+                  />
+
+                  <div>
+                    <p className="font-semibold">
+                      Full Payment
+                    </p>
+
+                    <p className="text-sm text-gray-500">
+                      Pay ৳{totalPrice.toLocaleString("en-BD")} now.
+                    </p>
+                  </div>
+                </label>
+
+              </div>
+            </div>
+
+            {/* Payment Summary */}
+            <div className="bg-gray-50 rounded-lg p-4">
+              <p className="font-semibold mb-3">
+                Payment Summary
+              </p>
+
+              <div className="flex justify-between mb-2">
+                <span>Total Amount</span>
+                <span>
+                  ৳{totalPrice.toLocaleString("en-BD")}
+                </span>
+              </div>
+
+              <div className="flex justify-between font-semibold text-[#12304A]">
+                <span>Pay Now</span>
+                <span>
+                  ৳{initialPayment.toLocaleString("en-BD")}
+                </span>
+              </div>
+
+              <div className="flex justify-between text-sm text-gray-600 mt-2">
+                <span>Remaining Amount</span>
+                <span>
+                  ৳{remainingPayment.toLocaleString("en-BD")}
+                </span>
+              </div>
+            </div>
+
             {/* Submit */}
             <button
               type="submit"
-              className="w-full bg-[#FF795B] text-white py-3 rounded-lg font-semibold hover:opacity-90"
+              disabled={submitting}
+              className="w-full bg-[#FF795B] text-white py-3 rounded-lg font-semibold hover:opacity-90 disabled:opacity-60"
             >
-              Confirm Booking
+              {submitting ? "Submitting..." : "Continue to Payment"}
             </button>
 
           </form>

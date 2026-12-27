@@ -38,7 +38,8 @@ router.post("/register", verifyFirebaseToken, async (req, res) => {
   try {
     const db = getDB();
 
-    const { name, phone, role } = req.body;
+    const { name, phone } = req.body;
+    const role = "customer";
 
     const uid = req.user.uid;
     const email = req.user.email?.toLowerCase();
@@ -49,11 +50,7 @@ router.post("/register", verifyFirebaseToken, async (req, res) => {
       });
     }
 
-    if (!["customer", "employee"].includes(role)) {
-      return res.status(400).json({
-        message: "Invalid account type"
-      });
-    }
+  
 
     const existingUser = await db.collection("users").findOne({
       uid

@@ -1,5 +1,6 @@
 
 import express from "express";
+import { ObjectId } from "mongodb";
 import { getDB } from "../config/db.js";
 import { verifyFirebaseToken } from "../middleware/verifyFirebaseToken.js";
 
@@ -15,7 +16,8 @@ router.post("/", verifyFirebaseToken, async (req, res) => {
       customer,
       travelDate,
       travelers,
-      hotelId
+      hotelId,
+      paymentPlan
     } = req.body;
 
     // Validate customer information
@@ -28,6 +30,13 @@ router.post("/", verifyFirebaseToken, async (req, res) => {
     if (!packageId || !travelDate || !travelers) {
       return res.status(400).json({
         message: "Package, travel date and travelers are required"
+      });
+    }
+
+    // Validate payment plan
+    if (!["full", "advance"].includes(paymentPlan)) {
+      return res.status(400).json({
+        message: "Please select a valid payment plan"
       });
     }
 
@@ -111,6 +120,18 @@ router.post("/", verifyFirebaseToken, async (req, res) => {
     const packagePrice = Number(selectedPackage.price);
     const totalAmount = packagePrice * numericTravelers;
 
+    if (!Number.isFinite(totalAmount) || totalAmount <= 0) {
+      return res.status(400).json({
+        message: "Invalid package price"
+      });
+    }
+
+    // Calculate initial payment
+    const requiredInitialAmount =
+      paymentPlan === "full"
+        ? totalAmount
+        : Math.ceil(totalAmount * 0.20);
+
     // Create booking
     const booking = {
       packageId: selectedPackage.id,
@@ -138,6 +159,16 @@ router.post("/", verifyFirebaseToken, async (req, res) => {
       packagePrice,
       totalAmount,
 
+      paymentPlan,
+
+      paymentSummary: {
+        totalAmount,
+        requiredInitialAmount,
+        paidAmount: 0,
+        dueAmount: totalAmount,
+        status: "Unpaid"
+      },
+
       status: "Pending",
       createdAt: new Date()
     };
@@ -159,6 +190,7 @@ router.post("/", verifyFirebaseToken, async (req, res) => {
   }
 });
 
+
 // Get bookings of logged-in customer
 router.get("/my", verifyFirebaseToken, async (req, res) => {
   try {
@@ -178,6 +210,59 @@ router.get("/my", verifyFirebaseToken, async (req, res) => {
 
     res.status(500).json({
       message: "Failed to load bookings"
+    });
+  }
+});
+
+
+// Get payment instructions for a specific booking
+router.get("/:bookingId/payment-details", verifyFirebaseToken, async (req, res) => {
+  try {
+    const db = getDB();
+    const { bookingId } = req.params;
+
+    if (!ObjectId.isValid(bookingId)) {
+      return res.status(400).json({
+        message: "Invalid booking ID"
+      });
+    }
+
+    // Find booking belonging to logged-in customer
+    const booking = await db.collection("bookings").findOne({
+      _id: new ObjectId(bookingId),
+      "customer.uid": req.user.uid
+    });
+
+    if (!booking) {
+      return res.status(404).json({
+        message: "Booking not found"
+      });
+    }
+
+    res.json({
+      bookingId: booking._id,
+      packageName: booking.packageName,
+      destinationName: booking.destinationName,
+      travelDate: booking.travelDate,
+      travelers: booking.travelers,
+
+      paymentPlan: booking.paymentPlan,
+      totalAmount: booking.paymentSummary.totalAmount,
+      requiredInitialAmount: booking.paymentSummary.requiredInitialAmount,
+      paidAmount: booking.paymentSummary.paidAmount,
+      dueAmount: booking.paymentSummary.dueAmount,
+      paymentStatus: booking.paymentSummary.status,
+
+      bookingStatus: booking.status,
+
+      bkashNumber: process.env.BKASH_NUMBER || ""
+    });
+
+  } catch (error) {
+    console.error("Payment Details Error:", error);
+
+    res.status(500).json({
+      message: "Failed to load payment details"
     });
   }
 });

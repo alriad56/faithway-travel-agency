@@ -31,11 +31,11 @@ router.get("/", async (req, res) => {
   }
 });
 
-// Get all destinations (Admin only)
+// Get all destinations (Admin and Employee)
 router.get(
   "/admin/all",
   verifyFirebaseToken,
-  verifyRole(["admin"]),
+  verifyRole(["admin", "employee"]),
   async (req, res) => {
     try {
       const destinations = await destinationCollection()
@@ -89,11 +89,11 @@ router.get("/:id", async (req, res) => {
   }
 });
 
-// Add new destination (Admin only)
+// Add new destination (Admin and Employee)
 router.post(
   "/",
   verifyFirebaseToken,
-  verifyRole(["admin"]),
+  verifyRole(["admin", "employee"]),
   async (req, res) => {
     try {
       const db = getDB();
@@ -120,13 +120,11 @@ router.post(
         });
       }
 
-      // Find the highest existing destination ID
       const lastDestination = await destinationCollection()
         .findOne({}, { sort: { id: -1 } });
 
       const lastId = lastDestination?.id || 0;
 
-      // Maintain an atomic ID counter
       const counters = db.collection("counters");
 
       try {
@@ -177,11 +175,11 @@ router.post(
   }
 );
 
-// Update destination (Admin only)
+// Update destination (Admin and Employee)
 router.put(
   "/:id",
   verifyFirebaseToken,
-  verifyRole(["admin"]),
+  verifyRole(["admin", "employee"]),
   async (req, res) => {
     try {
       const id = Number(req.params.id);
@@ -222,7 +220,6 @@ router.put(
         updatedAt: new Date()
       };
 
-      // Update image only when a new URL is provided
       if (typeof image === "string" && image.trim()) {
         updateData.image = image.trim();
       }
@@ -256,7 +253,7 @@ router.put(
 router.delete(
   "/:id",
   verifyFirebaseToken,
-  verifyRole(["admin"]),
+  verifyRole(["admin", "employee"]),
   async (req, res) => {
     try {
       const id = Number(req.params.id);
@@ -297,11 +294,11 @@ router.delete(
   }
 );
 
-// Activate destination (Admin only)
+// Activate destination (Admin and Employee)
 router.patch(
   "/:id/activate",
   verifyFirebaseToken,
-  verifyRole(["admin"]),
+  verifyRole(["admin", "employee"]),
   async (req, res) => {
     try {
       const id = Number(req.params.id);

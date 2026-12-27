@@ -21,7 +21,6 @@ const checkDestination = async (destinationId) => {
 };
 
 // Get all active hotels (Customer)
-// Optional: /api/hotels?destinationId=1
 router.get("/", async (req, res) => {
   try {
     const filter = {
@@ -58,11 +57,11 @@ router.get("/", async (req, res) => {
   }
 });
 
-// Get all hotels (Admin only)
+// Get all hotels (Admin and Employee)
 router.get(
   "/admin/all",
   verifyFirebaseToken,
-  verifyRole(["admin"]),
+  verifyRole(["admin", "employee"]),
   async (req, res) => {
     try {
       const hotels = await hotelCollection()
@@ -116,11 +115,11 @@ router.get("/:id", async (req, res) => {
   }
 });
 
-// Add new hotel (Admin only)
+// Add new hotel (Admin and Employee)
 router.post(
   "/",
   verifyFirebaseToken,
-  verifyRole(["admin"]),
+  verifyRole(["admin", "employee"]),
   async (req, res) => {
     try {
       const db = getDB();
@@ -153,7 +152,6 @@ router.post(
         });
       }
 
-      // Check destination
       const destination = await checkDestination(parsedDestinationId);
 
       if (!destination) {
@@ -162,13 +160,11 @@ router.post(
         });
       }
 
-      // Find the highest existing hotel ID
       const lastHotel = await hotelCollection()
         .findOne({}, { sort: { id: -1 } });
 
       const lastId = lastHotel?.id || 0;
 
-      // Maintain an atomic ID counter
       const counters = db.collection("counters");
 
       await counters.updateOne(
@@ -217,11 +213,11 @@ router.post(
   }
 );
 
-// Update hotel (Admin only)
+// Update hotel (Admin and Employee)
 router.put(
   "/:id",
   verifyFirebaseToken,
-  verifyRole(["admin"]),
+  verifyRole(["admin", "employee"]),
   async (req, res) => {
     try {
       const id = Number(req.params.id);
@@ -259,7 +255,6 @@ router.put(
         });
       }
 
-      // Check destination
       const destination = await checkDestination(parsedDestinationId);
 
       if (!destination) {
@@ -279,7 +274,6 @@ router.put(
         updatedAt: new Date()
       };
 
-      // Update image only when a new URL is provided
       if (typeof image === "string" && image.trim()) {
         updateData.image = image.trim();
       }
@@ -309,11 +303,11 @@ router.put(
   }
 );
 
-// Deactivate hotel (Soft Delete)
+// Deactivate hotel (Admin and Employee)
 router.delete(
   "/:id",
   verifyFirebaseToken,
-  verifyRole(["admin"]),
+  verifyRole(["admin", "employee"]),
   async (req, res) => {
     try {
       const id = Number(req.params.id);
@@ -354,11 +348,11 @@ router.delete(
   }
 );
 
-// Activate hotel (Admin only)
+// Activate hotel (Admin and Employee)
 router.patch(
   "/:id/activate",
   verifyFirebaseToken,
-  verifyRole(["admin"]),
+  verifyRole(["admin", "employee"]),
   async (req, res) => {
     try {
       const id = Number(req.params.id);

@@ -16,10 +16,17 @@ import Login from './pages/Login';
 import Registration from "./pages/Registration";
 import AuthProvider from "./context/AuthContext";
 import PrivateRoute from "./components/PrivateRoute";
+
 import AdminDashboard from "./pages/AdminDashboard";
 import AdminPackages from "./pages/AdminPackages";
 import AdminHotels from "./pages/AdminHotels";
 import AdminBookings from "./pages/AdminBookings";
+import AdminEmployees from "./pages/AdminEmployees";
+import AdminCustomers from "./pages/AdminCustomers";
+import PaymentInstructions from "./pages/PaymentInstructions";
+// Employee Dashboard
+import EmployeeDashboard from "./pages/Employee/EmployeeDashboard";
+
 function App() {
   return (
     <AuthProvider>
@@ -38,8 +45,9 @@ function App() {
               <Route path="/about" element={<About />} />
               <Route path="/contact" element={<Contact />} />
               <Route path="/login" element={<Login />} />
-              <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Registration />} />
+
+              {/* Admin Routes */}
               <Route
                 path="/admin"
                 element={
@@ -57,32 +65,110 @@ function App() {
                   </PrivateRoute>
                 }
               />
-            <Route
-          path="/admin/destinations"
-          element={
-            <PrivateRoute allowedRoles={["admin"]}>
-              <AdminDestinations />
-            </PrivateRoute>
-          }
-        />
-        <Route
-          path="/admin/hotels"
-          element={
-            <PrivateRoute allowedRoles={["admin"]}>
-              <AdminHotels />
-            </PrivateRoute>
-          }
-        />
-                    <Route
-  path="/admin/bookings"
+
+              <Route
+                path="/admin/destinations"
+                element={
+                  <PrivateRoute allowedRoles={["admin"]}>
+                    <AdminDestinations />
+                  </PrivateRoute>
+                }
+              />
+
+              <Route
+                path="/admin/hotels"
+                element={
+                  <PrivateRoute allowedRoles={["admin"]}>
+                    <AdminHotels />
+                  </PrivateRoute>
+                }
+              />
+
+              <Route
+                path="/admin/bookings"
+                element={
+                  <PrivateRoute allowedRoles={["admin"]}>
+                    <AdminBookings />
+                  </PrivateRoute>
+                }
+              />
+
+              <Route
+                path="/admin/employees"
+                element={
+                  <PrivateRoute allowedRoles={["admin"]}>
+                    <AdminEmployees />
+                  </PrivateRoute>
+                }
+              />
+
+              {/* Employee Route */}
+              <Route
+                path="/employee"
+                element={
+                  <PrivateRoute allowedRoles={["employee"]}>
+                    <EmployeeDashboard />
+                  </PrivateRoute>
+                }
+              />
+    <Route
+  path="/employee/destinations"
   element={
-    <PrivateRoute allowedRoles={["admin"]}>
+    <PrivateRoute allowedRoles={["employee"]}>
+      <AdminDestinations />
+    </PrivateRoute>
+  }
+/>
+<Route
+  path="/employee/packages"
+  element={
+    <PrivateRoute allowedRoles={["employee"]}>
+      <AdminPackages />
+    </PrivateRoute>
+  }
+/>
+<Route
+  path="/employee/hotels"
+  element={
+    <PrivateRoute allowedRoles={["employee"]}>
+      <AdminHotels />
+    </PrivateRoute>
+  }
+/>
+<Route
+  path="/employee/bookings"
+  element={
+    <PrivateRoute allowedRoles={["employee"]}>
       <AdminBookings />
     </PrivateRoute>
   }
 />
-            </Routes>
+<Route
+  path="/admin/customers"
+  element={
+    <PrivateRoute allowedRoles={["admin"]}>
+      <AdminCustomers />
+    </PrivateRoute>
+  }
+/>
 
+<Route
+  path="/employee/customers"
+  element={
+    <PrivateRoute allowedRoles={["employee"]}>
+      <AdminCustomers />
+    </PrivateRoute>
+  }
+/>
+<Route
+  path="/payment-instructions/:bookingId"
+  element={
+    <PrivateRoute allowedRoles={["customer"]}>
+      <PaymentInstructions />
+    </PrivateRoute>
+  }
+/>
+            </Routes>
           </main>
 
           <Footer />

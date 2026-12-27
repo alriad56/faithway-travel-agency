@@ -12,8 +12,7 @@ const Registration = () => {
     email: "",
     phone: "",
     password: "",
-    confirmPassword: "",
-    role: "customer"
+    confirmPassword: ""
   });
 
   const [error, setError] = useState("");
@@ -46,9 +45,9 @@ const Registration = () => {
         formData.email,
         formData.password,
         formData.phone,
-        formData.role
+        "customer"
       );
-      // Profile will be saved in MongoDB in the next backend step.
+
       navigate("/");
 
     } catch (error) {
@@ -122,22 +121,6 @@ const Registration = () => {
             required
             className="w-full border rounded-lg p-3"
           />
-
-          <div>
-            <label className="block mb-2 font-medium">
-              Account Type
-            </label>
-
-            <select
-              name="role"
-              value={formData.role}
-              onChange={handleChange}
-              className="w-full border rounded-lg p-3"
-            >
-              <option value="customer">Customer</option>
-              <option value="employee">Employee</option>
-            </select>
-          </div>
 
           {error && (
             <p className="text-red-500 text-sm">{error}</p>

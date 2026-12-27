@@ -22,6 +22,15 @@ export const verifyRole = (allowedRoles) => {
         });
       }
 
+      if (
+        user.role === "employee" &&
+        user.status !== "active"
+      ) {
+        return res.status(403).json({
+          message: "Your employee account is inactive"
+        });
+      }
+
       next();
 
     } catch (error) {
