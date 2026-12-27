@@ -1,4 +1,3 @@
-
 import { createContext, useEffect, useState } from "react";
 import API_URL from "../api/api";
 import {
@@ -12,7 +11,7 @@ import {
 } from "firebase/auth";
 
 import { auth } from "../firebase/firebase.config";
-import API_URL from "../api/api";
+
 export const AuthContext = createContext(null);
 
 const googleProvider = new GoogleAuthProvider();
