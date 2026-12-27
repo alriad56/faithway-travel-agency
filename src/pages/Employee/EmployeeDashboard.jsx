@@ -54,13 +54,18 @@ const EmployeeDashboard = () => {
           </Link>
 
           <Link
-            to="/employee/customers"
-            className="block p-3 rounded-lg hover:bg-[#FF795B] transition"
-          >
-          <Link to="/employee/customers">
+  to="/employee/customers"
+  className="block p-3 rounded-lg hover:bg-[#FF795B] transition"
+>
   Customers
 </Link>
-          </Link>
+
+<Link
+  to="/employee/payment-approvals"
+  className="block p-3 rounded-lg hover:bg-[#FF795B] transition"
+>
+  Payment Approvals
+</Link>
 
         </nav>
 

@@ -391,7 +391,7 @@ router.patch(
 router.get(
   "/payments",
   verifyFirebaseToken,
-  verifyRole(["admin"]),
+  verifyRole(["admin", "employee"]),
   async (req, res) => {
     try {
       const db = getDB();
@@ -418,7 +418,7 @@ router.get(
 router.patch(
   "/payments/:id/approve",
   verifyFirebaseToken,
-  verifyRole(["admin"]),
+  verifyRole(["admin", "employee"]),
   async (req, res) => {
     try {
       const db = getDB();
@@ -553,7 +553,7 @@ router.patch(
 router.patch(
   "/payments/:id/reject",
   verifyFirebaseToken,
-  verifyRole(["admin"]),
+  verifyRole(["admin", "employee"]),
   async (req, res) => {
     try {
       const db = getDB();

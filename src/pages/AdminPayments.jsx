@@ -1,10 +1,16 @@
+
 import { useState, useEffect, useContext } from "react";
 import { Link } from "react-router-dom";
 import { AuthContext } from "../context/AuthContext";
+
 const API_URL = `${import.meta.env.VITE_API_URL}/api`;
 
 const AdminPayments = () => {
   const { user } = useContext(AuthContext);
+
+  // Detect whether the current user is an Employee or Admin
+  const isEmployee = window.location.pathname.startsWith("/employee");
+  const basePath = isEmployee ? "/employee" : "/admin";
 
   const [payments, setPayments] = useState([]);
   const [bookings, setBookings] = useState([]);
@@ -12,6 +18,28 @@ const AdminPayments = () => {
   const [loading, setLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState(null);
   const [error, setError] = useState("");
+
+  // Sidebar menu
+  const menuItems = isEmployee
+    ? [
+        { name: "Dashboard", path: "/employee" },
+        { name: "Destinations", path: "/employee/destinations" },
+        { name: "Packages", path: "/employee/packages" },
+        { name: "Hotels", path: "/employee/hotels" },
+        { name: "Bookings", path: "/employee/bookings" },
+        { name: "Payments", path: "/employee/payments" },
+        { name: "Customers", path: "/employee/customers" }
+      ]
+    : [
+        { name: "Dashboard", path: "/admin" },
+        { name: "Destinations", path: "/admin/destinations" },
+        { name: "Packages", path: "/admin/packages" },
+        { name: "Hotels", path: "/admin/hotels" },
+        { name: "Bookings", path: "/admin/bookings" },
+        { name: "Payments", path: "/admin/payments" },
+        { name: "Customers", path: "/admin/customers" },
+        { name: "Employees", path: "/admin/employees" }
+      ];
 
   // Fetch payments and bookings
   const fetchPayments = async () => {
@@ -115,23 +143,17 @@ const AdminPayments = () => {
     return "bg-yellow-100 text-yellow-700";
   };
 
+  // Format money
   const formatMoney = (amount) => {
     return `৳${Number(amount || 0).toLocaleString("en-BD")}`;
   };
 
-  const menuItems = [
-    { name: "Dashboard", path: "/admin" },
-    { name: "Destinations", path: "/admin/destinations" },
-    { name: "Packages", path: "/admin/packages" },
-    { name: "Hotels", path: "/admin/hotels" },
-    { name: "Bookings", path: "/admin/bookings" },
-    { name: "Payments", path: "/admin/payments" },
-    { name: "Customers", path: "/admin/customers" },
-    { name: "Employees", path: "/admin/employees" }
-  ];
-
   const pendingPayments = payments.filter(
     (payment) => payment.status === "Submitted"
+  ).length;
+
+  const approvedPayments = payments.filter(
+    (payment) => payment.status === "Approved"
   ).length;
 
   return (
@@ -141,7 +163,7 @@ const AdminPayments = () => {
       <aside className="w-full md:w-64 bg-[#12304A] text-white p-6 shrink-0">
 
         <h2 className="text-2xl font-bold mb-8">
-          FaithWay Admin
+          {isEmployee ? "FaithWay Employee" : "FaithWay Admin"}
         </h2>
 
         <nav className="space-y-3">
@@ -193,11 +215,7 @@ const AdminPayments = () => {
           <div className="bg-white p-6 rounded-xl shadow">
             <p className="text-gray-500">Approved Payments</p>
             <h2 className="text-3xl font-bold text-green-600 mt-2">
-              {loading
-                ? "..."
-                : payments.filter(
-                    (payment) => payment.status === "Approved"
-                  ).length}
+              {loading ? "..." : approvedPayments}
             </h2>
           </div>
 
@@ -214,9 +232,10 @@ const AdminPayments = () => {
 
             <button
               onClick={fetchPayments}
-              className="bg-[#12304A] text-white px-4 py-2 rounded-lg hover:bg-[#FF795B] transition"
+              disabled={loading}
+              className="bg-[#12304A] text-white px-4 py-2 rounded-lg hover:bg-[#FF795B] transition disabled:opacity-50"
             >
-              Refresh
+              {loading ? "Loading..." : "Refresh"}
             </button>
 
           </div>
